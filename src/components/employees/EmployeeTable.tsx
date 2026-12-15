@@ -17,26 +17,32 @@ export default function EmployeeTable({
 }: EmployeeTableProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("Tất cả");
+  const [departmentFilter, setDepartmentFilter] = useState("Tất cả");
   const [showAddForm, setShowAddForm] = useState(false);
 
   // Chỉnh sửa nhân viên
   const [editingEmployee, setEditingEmployee] = useState<Employee | null>(null);
 
+  // Lấy danh sách phòng ban duy nhất từ danh sách nhân viên
+  const departments = Array.from(
+    new Set(employeeList.map((employee) => employee.department)),
+  );
   // Tìm kiếm và lọc nhân viên
   const filteredEmployees = employeeList.filter((employee) => {
-    const keyword = searchTerm.toLowerCase().trim();
-
     const matchesSearch =
-      employee.name.toLowerCase().includes(keyword) ||
-      employee.email.toLowerCase().includes(keyword) ||
-      employee.id.toLowerCase().includes(keyword);
+      employee.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      employee.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      employee.id.toLowerCase().includes(searchTerm.toLowerCase());
 
     const matchesStatus =
       statusFilter === "Tất cả" || employee.status === statusFilter;
 
-    return matchesSearch && matchesStatus;
-  });
+    const matchesDepartment =
+      departmentFilter === "Tất cả" || employee.department === departmentFilter;
 
+    return matchesSearch && matchesStatus && matchesDepartment;
+  });
+  // Xóa nhân viên
   const handleDeleteEmployee = (employee: Employee) => {
     const confirmed = window.confirm(
       `Bạn có chắc chắn muốn xóa nhân viên ${employee.name}?`,
@@ -46,7 +52,7 @@ export default function EmployeeTable({
 
     setEmployeeList((prev) => prev.filter((item) => item.id !== employee.id));
   };
-
+  // Thêm hoặc cập nhật nhân viên
   const handleSaveEmployee = (employeeData: Omit<Employee, "id">) => {
     if (editingEmployee) {
       // Chế độ cập nhật
@@ -109,7 +115,7 @@ export default function EmployeeTable({
           </button>
         </div>
         {/* Tìm kiếm và lọc */}
-        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="mb-4 flex flex-col gap-3 md:flex-row">
           <input
             type="text"
             placeholder="Tìm theo tên, mã nhân viên hoặc email..."
@@ -117,7 +123,7 @@ export default function EmployeeTable({
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full flex-1 rounded-lg border px-4 py-2 text-sm outline-none focus:border-blue-500"
           />
-
+          {/* Lọc theo trạng thái */}
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
@@ -127,6 +133,20 @@ export default function EmployeeTable({
             <option value="Đang làm việc">Đang làm việc</option>
             <option value="Tạm nghỉ">Tạm nghỉ</option>
             <option value="Đã nghỉ">Đã nghỉ</option>
+          </select>
+          {/* Lọc theo phòng ban */}
+          <select
+            value={departmentFilter}
+            onChange={(e) => setDepartmentFilter(e.target.value)}
+            className="rounded-lg border border-gray-300 px-3 py-2"
+          >
+            <option value="Tất cả">Tất cả phòng ban</option>
+
+            {departments.map((department) => (
+              <option key={department} value={department}>
+                {department}
+              </option>
+            ))}
           </select>
         </div>
 
@@ -150,7 +170,7 @@ export default function EmployeeTable({
             <tbody className="divide-y">
               {filteredEmployees.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="p-6 text-center text-gray-500">
+                  <td colSpan={7} className="p-6 text-center text-gray-500">
                     Không tìm thấy nhân viên phù hợp.
                   </td>
                 </tr>
