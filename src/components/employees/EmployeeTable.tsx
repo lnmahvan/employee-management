@@ -19,6 +19,9 @@ export default function EmployeeTable({
   const [statusFilter, setStatusFilter] = useState("Tất cả");
   const [showAddForm, setShowAddForm] = useState(false);
 
+  // Chỉnh sửa nhân viên
+  const [editingEmployee, setEditingEmployee] = useState<Employee | null>(null);
+
   // Tìm kiếm và lọc nhân viên
   const filteredEmployees = employeeList.filter((employee) => {
     const keyword = searchTerm.toLowerCase().trim();
@@ -34,27 +37,51 @@ export default function EmployeeTable({
     return matchesSearch && matchesStatus;
   });
 
-  // Thêm nhân viên
-  const handleAddEmployee = (employeeData: Omit<Employee, "id">) => {
-    const newEmployee: Employee = {
-      id: `NV${Date.now()}`,
-      ...employeeData,
-    };
+  const handleDeleteEmployee = (employee: Employee) => {
+    const confirmed = window.confirm(
+      `Bạn có chắc chắn muốn xóa nhân viên ${employee.name}?`,
+    );
 
-    setEmployeeList((prev) => [newEmployee, ...prev]);
+    if (!confirmed) return;
 
+    setEmployeeList((prev) => prev.filter((item) => item.id !== employee.id));
+  };
+
+  const handleSaveEmployee = (employeeData: Omit<Employee, "id">) => {
+    if (editingEmployee) {
+      // Chế độ cập nhật
+      setEmployeeList((prev) =>
+        prev.map((employee) =>
+          employee.id === editingEmployee.id
+            ? { ...employee, ...employeeData }
+            : employee,
+        ),
+      );
+    } else {
+      // Chế độ thêm mới
+      const newEmployee: Employee = {
+        id: `NV${Date.now()}`,
+        ...employeeData,
+      };
+
+      setEmployeeList((prev) => [newEmployee, ...prev]);
+    }
+
+    setEditingEmployee(null);
     setShowAddForm(false);
-    setSearchTerm("");
-    setStatusFilter("Tất cả");
   };
 
   return (
     <div className="mt-6 w-full min-w-0">
-      {/* Form thêm nhân viên */}
       {showAddForm && (
         <EmployeeForm
-          onAdd={handleAddEmployee}
-          onCancel={() => setShowAddForm(false)}
+          key={editingEmployee?.id ?? "new"}
+          initialData={editingEmployee ?? undefined}
+          onSave={handleSaveEmployee}
+          onCancel={() => {
+            setShowAddForm(false);
+            setEditingEmployee(null);
+          }}
         />
       )}
 
@@ -70,17 +97,18 @@ export default function EmployeeTable({
               Tổng nhân viên: {employeeList.length}
             </p>
           </div>
-
           <button
             type="button"
-            onClick={() => setShowAddForm(true)}
+            onClick={() => {
+              setEditingEmployee(null);
+              setShowAddForm(true);
+            }}
             className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
           >
             + Thêm nhân viên
           </button>
         </div>
-
-        {/* Search và Filter */}
+        {/* Tìm kiếm và lọc */}
         <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center">
           <input
             type="text"
@@ -115,6 +143,7 @@ export default function EmployeeTable({
                 <th className="whitespace-nowrap p-3 font-medium">
                   Trạng thái
                 </th>
+                <th className="whitespace-nowrap p-3 font-medium">Thao tác</th>
               </tr>
             </thead>
 
@@ -127,7 +156,15 @@ export default function EmployeeTable({
                 </tr>
               ) : (
                 filteredEmployees.map((employee) => (
-                  <EmployeeRow key={employee.id} employee={employee} />
+                  <EmployeeRow
+                    key={employee.id}
+                    employee={employee}
+                    onEdit={(selectedEmployee) => {
+                      setEditingEmployee(selectedEmployee);
+                      setShowAddForm(true);
+                    }}
+                    onDelete={handleDeleteEmployee}
+                  />
                 ))
               )}
             </tbody>
