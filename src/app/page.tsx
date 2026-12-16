@@ -1,20 +1,10 @@
-
 "use client";
 
-import { useState } from "react";
 import EmployeeTable from "@/components/employees/EmployeeTable";
-import { employees } from "@/data/employees";
-import type { Employee } from "@/types/employee";
+import { useEmployees } from "@/contexts/EmployeeContext";
 
 export default function Home() {
-  const [employeeList, setEmployeeList] = useState<Employee[]>(employees);
+  const { employeeList } = useEmployees();
 
-  return (
-    <main className="min-h-screen bg-gray-100 p-5">
-      <EmployeeTable
-        employeeList={employeeList}
-        setEmployeeList={setEmployeeList}
-      />
-    </main>
-  );
+  return <EmployeeTable employeeList={employeeList} />;
 }

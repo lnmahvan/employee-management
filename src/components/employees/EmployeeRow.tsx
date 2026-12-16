@@ -52,7 +52,7 @@ export default function EmployeeRow({
 
       {/* 3. Mã nhân viên */}
       <td className="whitespace-nowrap px-4 py-4 font-medium text-gray-700">
-        {employee.id}
+        {employee.employeeCode || employee.id}{" "}
       </td>
 
       {/* 4. Email */}

@@ -1,33 +1,27 @@
 "use client";
 
 import EmployeeRow from "./EmployeeRow";
-import EmployeeForm from "./EmployeeForm";
 import type { Employee } from "@/types/employee";
-import type { Dispatch, SetStateAction } from "react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEmployees } from "@/contexts/EmployeeContext";
 
 interface EmployeeTableProps {
   employeeList: Employee[];
-  setEmployeeList: Dispatch<SetStateAction<Employee[]>>;
 }
 
-export default function EmployeeTable({
-  employeeList,
-  setEmployeeList,
-}: EmployeeTableProps) {
+export default function EmployeeTable({ employeeList }: EmployeeTableProps) {
+  const router = useRouter();
+  const { deleteEmployee } = useEmployees();
+
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("Tất cả");
   const [departmentFilter, setDepartmentFilter] = useState("Tất cả");
-  const [showAddForm, setShowAddForm] = useState(false);
-  // Phân trang
+
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
-  // Sắp xếp
   const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
-
-  // Chỉnh sửa nhân viên
-  const [editingEmployee, setEditingEmployee] = useState<Employee | null>(null);
 
   // Lấy danh sách phòng ban duy nhất từ danh sách nhân viên
   const departments = Array.from(
@@ -45,19 +39,20 @@ export default function EmployeeTable({
       (employee) => employee.status === "Đã nghỉ việc",
     ).length,
   };
-  
 
-    {/* Tìm kiếm */}
-    <input
-      type="text"
-      placeholder="Tìm nhân viên..."
-      value={searchTerm}
-      onChange={(e) => {
-        setSearchTerm(e.target.value);
-        setCurrentPage(1);
-      }}
-      className="w-full rounded-lg border border-gray-200 px-4 py-2 text-sm outline-none focus:border-gray-400 sm:max-w-xs"
-    />
+  {
+    /* Tìm kiếm */
+  }
+  <input
+    type="text"
+    placeholder="Tìm nhân viên..."
+    value={searchTerm}
+    onChange={(e) => {
+      setSearchTerm(e.target.value);
+      setCurrentPage(1);
+    }}
+    className="w-full rounded-lg border border-gray-200 px-4 py-2 text-sm outline-none focus:border-gray-400 sm:max-w-xs"
+  />;
 
   // 1. Tìm kiếm và lọc nhân viên
   const filteredEmployees = employeeList.filter((employee) => {
@@ -69,18 +64,12 @@ export default function EmployeeTable({
       employee.id.toLowerCase().includes(keyword);
 
     const matchesStatus =
-      statusFilter === "Tất cả" ||
-      employee.status === statusFilter;
+      statusFilter === "Tất cả" || employee.status === statusFilter;
 
     const matchesDepartment =
-      departmentFilter === "Tất cả" ||
-      employee.department === departmentFilter;
+      departmentFilter === "Tất cả" || employee.department === departmentFilter;
 
-    return (
-      matchesSearch &&
-      matchesStatus &&
-      matchesDepartment
-    );
+    return matchesSearch && matchesStatus && matchesDepartment;
   });
 
   // 2. Sắp xếp theo ngày vào làm
@@ -88,31 +77,20 @@ export default function EmployeeTable({
     const dateA = new Date(a.joinDate).getTime();
     const dateB = new Date(b.joinDate).getTime();
 
-    return sortOrder === "newest"
-      ? dateB - dateA
-      : dateA - dateB;
+    return sortOrder === "newest" ? dateB - dateA : dateA - dateB;
   });
 
   // 3. Tính toán phân trang
-  const totalPages = Math.max(
-    1,
-    Math.ceil(sortedEmployees.length / pageSize)
-  );
+  const totalPages = Math.max(1, Math.ceil(sortedEmployees.length / pageSize));
 
   const safeCurrentPage = Math.min(currentPage, totalPages);
 
   const startIndex = (safeCurrentPage - 1) * pageSize;
 
-  const endIndex = Math.min(
-    startIndex + pageSize,
-    sortedEmployees.length
-  );
+  const endIndex = Math.min(startIndex + pageSize, sortedEmployees.length);
 
   // 4. Lấy nhân viên của trang hiện tại
-  const paginatedEmployees = sortedEmployees.slice(
-    startIndex,
-    endIndex
-  );
+  const paginatedEmployees = sortedEmployees.slice(startIndex, endIndex);
 
   // Xóa nhân viên
   const handleDeleteEmployee = (employee: Employee) => {
@@ -122,47 +100,11 @@ export default function EmployeeTable({
 
     if (!confirmed) return;
 
-    setEmployeeList((prev) => prev.filter((item) => item.id !== employee.id));
-  };
-  // Thêm hoặc cập nhật nhân viên
-  const handleSaveEmployee = (employeeData: Omit<Employee, "id">) => {
-    if (editingEmployee) {
-      // Chế độ cập nhật
-      setEmployeeList((prev) =>
-        prev.map((employee) =>
-          employee.id === editingEmployee.id
-            ? { ...employee, ...employeeData }
-            : employee,
-        ),
-      );
-    } else {
-      // Chế độ thêm mới
-      const newEmployee: Employee = {
-        id: `NV${Date.now()}`,
-        ...employeeData,
-      };
-
-      setEmployeeList((prev) => [newEmployee, ...prev]);
-    }
-
-    setEditingEmployee(null);
-    setShowAddForm(false);
+    deleteEmployee(employee.id);
   };
 
   return (
     <div className="mt-6 w-full min-w-0">
-      {showAddForm && (
-        <EmployeeForm
-          key={editingEmployee?.id ?? "new"}
-          initialData={editingEmployee ?? undefined}
-          onSave={handleSaveEmployee}
-          onCancel={() => {
-            setShowAddForm(false);
-            setEditingEmployee(null);
-          }}
-        />
-      )}
-
       <div className="rounded-xl border bg-white p-6 shadow-sm">
         {/* Header */}
         <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -182,10 +124,7 @@ export default function EmployeeTable({
 
             <button
               type="button"
-              onClick={() => {
-                setEditingEmployee(null);
-                setShowAddForm(true);
-              }}
+              onClick={() => router.push("/add")}
               className="rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700"
             >
               Thêm mới
@@ -235,53 +174,51 @@ export default function EmployeeTable({
           </div>
         </div>
 
+        {/* Thanh công cụ */}
+        <div className="flex flex-col gap-3 border-b border-gray-200 p-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setSortOrder("newest");
+                setCurrentPage(1);
+              }}
+              className={`rounded-lg px-4 py-2 text-sm font-medium ${
+                sortOrder === "newest"
+                  ? "bg-gray-100 text-gray-900"
+                  : "text-gray-500 hover:bg-gray-50"
+              }`}
+            >
+              Mới nhất
+            </button>
 
-{/* Thanh công cụ */}
-<div className="flex flex-col gap-3 border-b border-gray-200 p-3 sm:flex-row sm:items-center sm:justify-between">
-  <div className="flex gap-2">
-    <button
-      type="button"
-      onClick={() => {
-        setSortOrder("newest");
-        setCurrentPage(1);
-      }}
-      className={`rounded-lg px-4 py-2 text-sm font-medium ${
-        sortOrder === "newest"
-          ? "bg-gray-100 text-gray-900"
-          : "text-gray-500 hover:bg-gray-50"
-      }`}
-    >
-      Mới nhất
-    </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSortOrder("oldest");
+                setCurrentPage(1);
+              }}
+              className={`rounded-lg px-4 py-2 text-sm font-medium ${
+                sortOrder === "oldest"
+                  ? "bg-gray-100 text-gray-900"
+                  : "text-gray-500 hover:bg-gray-50"
+              }`}
+            >
+              Cũ nhất
+            </button>
+          </div>
 
-    <button
-      type="button"
-      onClick={() => {
-        setSortOrder("oldest");
-        setCurrentPage(1);
-      }}
-      className={`rounded-lg px-4 py-2 text-sm font-medium ${
-        sortOrder === "oldest"
-          ? "bg-gray-100 text-gray-900"
-          : "text-gray-500 hover:bg-gray-50"
-      }`}
-    >
-      Cũ nhất
-    </button>
-  </div>
-
-  <input
-    type="text"
-    placeholder="Tìm nhân viên..."
-    value={searchTerm}
-    onChange={(e) => {
-      setSearchTerm(e.target.value);
-      setCurrentPage(1);
-    }}
-    className="w-full rounded-lg border border-gray-200 px-4 py-2 text-sm outline-none focus:border-gray-400 sm:max-w-xs"
-  />
-</div>
-
+          <input
+            type="text"
+            placeholder="Tìm nhân viên..."
+            value={searchTerm}
+            onChange={(e) => {
+              setSearchTerm(e.target.value);
+              setCurrentPage(1);
+            }}
+            className="w-full rounded-lg border border-gray-200 px-4 py-2 text-sm outline-none focus:border-gray-400 sm:max-w-xs"
+          />
+        </div>
 
         {/* Employee Table */}
         <div className="w-full overflow-x-auto">
@@ -339,8 +276,7 @@ export default function EmployeeTable({
                     employee={employee}
                     index={startIndex + index}
                     onEdit={(selectedEmployee) => {
-                      setEditingEmployee(selectedEmployee);
-                      setShowAddForm(true);
+                      router.push(`/edit/${selectedEmployee.id}`);
                     }}
                     onDelete={handleDeleteEmployee}
                   />
