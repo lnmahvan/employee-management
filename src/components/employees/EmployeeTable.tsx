@@ -40,20 +40,6 @@ export default function EmployeeTable({ employeeList }: EmployeeTableProps) {
     ).length,
   };
 
-  {
-    /* Tìm kiếm */
-  }
-  <input
-    type="text"
-    placeholder="Tìm nhân viên..."
-    value={searchTerm}
-    onChange={(e) => {
-      setSearchTerm(e.target.value);
-      setCurrentPage(1);
-    }}
-    className="w-full rounded-lg border border-gray-200 px-4 py-2 text-sm outline-none focus:border-gray-400 sm:max-w-xs"
-  />;
-
   // 1. Tìm kiếm và lọc nhân viên
   const filteredEmployees = employeeList.filter((employee) => {
     const keyword = searchTerm.toLowerCase().trim();
