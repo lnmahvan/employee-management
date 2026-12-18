@@ -103,7 +103,7 @@ export default function EmployeeTable({ employeeList }: EmployeeTableProps) {
             <button
               type="button"
               disabled
-              className="rounded-lg bg-gray-100 px-4 py-2 text-sm text-gray-400"
+              className="cursor-not-allowed rounded-lg bg-gray-100 px-4 py-2 text-sm text-gray-400"
               title="Chức năng tải lên sẽ được triển khai sau"
             >
               Tải lên
@@ -112,7 +112,7 @@ export default function EmployeeTable({ employeeList }: EmployeeTableProps) {
             <button
               type="button"
               onClick={() => router.push("/add")}
-              className="rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700"
+              className="cursor-pointer rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700"
             >
               Thêm mới
             </button>
@@ -167,7 +167,7 @@ export default function EmployeeTable({ employeeList }: EmployeeTableProps) {
                 setSortOrder("newest");
                 setCurrentPage(1);
               }}
-              className={`rounded-lg px-4 py-2 text-sm font-medium ${
+              className={`cursor-pointer rounded-lg px-4 py-2 text-sm font-medium ${
                 sortOrder === "newest"
                   ? "bg-gray-100 text-gray-900"
                   : "text-gray-500 hover:bg-gray-50"
@@ -182,7 +182,7 @@ export default function EmployeeTable({ employeeList }: EmployeeTableProps) {
                 setSortOrder("oldest");
                 setCurrentPage(1);
               }}
-              className={`rounded-lg px-4 py-2 text-sm font-medium ${
+              className={`cursor-pointer rounded-lg px-4 py-2 text-sm font-medium ${
                 sortOrder === "oldest"
                   ? "bg-gray-100 text-gray-900"
                   : "text-gray-500 hover:bg-gray-50"
@@ -304,7 +304,7 @@ export default function EmployeeTable({ employeeList }: EmployeeTableProps) {
                 type="button"
                 disabled={safeCurrentPage === 1}
                 onClick={() => setCurrentPage((prev) => prev - 1)}
-                className="rounded-lg border border-gray-200 p-2 disabled:cursor-not-allowed disabled:opacity-30"
+                className="cursor-pointer rounded-lg border border-gray-200 p-2 disabled:cursor-not-allowed disabled:opacity-30"
                 aria-label="Trang trước"
               >
                 &lt;
@@ -318,7 +318,7 @@ export default function EmployeeTable({ employeeList }: EmployeeTableProps) {
                 type="button"
                 disabled={safeCurrentPage === totalPages}
                 onClick={() => setCurrentPage((prev) => prev + 1)}
-                className="rounded-lg border border-gray-200 p-2 disabled:cursor-not-allowed disabled:opacity-30"
+                className="cursor-pointer rounded-lg border border-gray-200 p-2 disabled:cursor-not-allowed disabled:opacity-30"
                 aria-label="Trang sau"
               >
                 &gt;

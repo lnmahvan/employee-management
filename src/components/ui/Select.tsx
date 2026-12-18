@@ -33,7 +33,7 @@ export default function Select<T extends string | number>({
             : (e.target.value as T);
           onChange(nextValue);
         }}
-        className="w-full appearance-none rounded-lg border border-gray-200 bg-white py-2 pl-3 pr-9 text-sm text-gray-900 shadow-sm outline-none focus:border-gray-400"
+        className="w-full cursor-pointer appearance-none rounded-lg border border-gray-200 bg-white py-2 pl-3 pr-9 text-sm text-gray-900 shadow-sm outline-none focus:border-gray-400"
       >
         {options.map((option) => (
           <option key={String(option.value)} value={option.value}>

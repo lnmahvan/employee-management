@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Controller, useForm } from "react-hook-form";
 import Select from "@/components/ui/Select";
 
 import type {
@@ -11,6 +12,10 @@ import type {
 
 type EmployeeFormData = Omit<Employee, "id">;
 
+interface EmployeeFormValues extends EmployeeFormData {
+  firstName: string;
+}
+
 interface EmployeeFormProps {
   form_type: "add" | "edit";
   initialData?: Employee;
@@ -19,7 +24,6 @@ interface EmployeeFormProps {
   onDelete?: () => void;
 }
 
-// Chuẩn hóa ngày để hiển thị đúng trong input type="date"
 function normalizeDate(date?: string) {
   if (!date) return "";
 
@@ -52,73 +56,64 @@ export default function EmployeeForm({
   const initialFirstName = nameParts.pop() ?? "";
   const initialLastName = nameParts.join(" ");
 
-  const [formData, setFormData] = useState<EmployeeFormData>({
-    name: initialLastName,
-    email: initialData?.email ?? "",
-    phone: initialData?.phone ?? "",
-    gender: initialData?.gender ?? "Nam",
-    birthDate: normalizeDate(initialData?.birthDate),
-    employeeCode: initialData?.employeeCode ?? "",
-    department: initialData?.department ?? "",
-    position: initialData?.position ?? "",
-    role: initialData?.role ?? initialData?.position ?? "",
-    manager: initialData?.manager ?? "",
-    joinDate: normalizeDate(initialData?.joinDate),
-    status: initialData?.status ?? "Đang làm việc",
-    address: initialData?.address ?? "",
-    avatarName: initialData?.avatarName ?? "",
-    attachmentNames: initialData?.attachmentNames ?? [],
-  });
-
-  const [firstName, setFirstName] = useState(initialFirstName);
   const [avatar, setAvatar] = useState<File | null>(null);
   const [files, setFiles] = useState<File[]>([]);
 
   const today = new Date().toISOString().split("T")[0];
 
+  const {
+    register,
+    control,
+    handleSubmit,
+    setValue,
+    watch,
+    formState: { errors },
+  } = useForm<EmployeeFormValues>({
+    defaultValues: {
+      name: initialLastName,
+      firstName: initialFirstName,
+      email: initialData?.email ?? "",
+      phone: initialData?.phone ?? "",
+      gender: initialData?.gender ?? "Nam",
+      birthDate: normalizeDate(initialData?.birthDate),
+      employeeCode: initialData?.employeeCode ?? "",
+      department: initialData?.department ?? "",
+      position: initialData?.position ?? "",
+      role: initialData?.role ?? initialData?.position ?? "",
+      manager: initialData?.manager ?? "",
+      joinDate: normalizeDate(initialData?.joinDate),
+      status: initialData?.status ?? "Đang làm việc",
+      address: initialData?.address ?? "",
+      avatarName: initialData?.avatarName ?? "",
+      attachmentNames: initialData?.attachmentNames ?? [],
+    },
+  });
+
+  const avatarName = watch("avatarName");
+  const attachmentNames = watch("attachmentNames") ?? [];
+  const roleValue = watch("role");
+  const positionValue = watch("position");
+
   const inputClass =
     "w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100";
-
+  const errorClass = "mt-1 text-xs text-red-600";
   const labelClass = "mb-1.5 block text-sm font-medium text-gray-700";
 
-  const handleChange = <K extends keyof EmployeeFormData>(
-    field: K,
-    value: EmployeeFormData[K],
-  ) => {
-    setFormData((prev) => ({
-      ...prev,
-      [field]: value,
-    }));
-  };
-
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-
-    const phoneRegex = /^(0[0-9]{9}|\+84[0-9]{9})$/;
-
-    if (!phoneRegex.test(formData.phone.trim())) {
-      alert("Số điện thoại không hợp lệ. Vui lòng nhập 10 số hoặc dạng +84.");
-      return;
-    }
-
-    if (formData.birthDate && formData.birthDate > today) {
-      alert("Ngày sinh không được lớn hơn ngày hiện tại.");
-      return;
-    }
+  const onSubmit = (values: EmployeeFormValues) => {
+    const { firstName, ...rest } = values;
 
     const employeeData: EmployeeFormData = {
-      ...formData,
-      name: `${formData.name.trim()} ${firstName.trim()}`.trim(),
-      email: formData.email.trim().toLowerCase(),
-      phone: formData.phone.trim(),
-      department: formData.department.trim(),
-      position: formData.position || formData.role || "",
-      role: formData.role || formData.position || "",
-      address: formData.address.trim(),
-      avatarName: avatar?.name ?? formData.avatarName,
-      // Giữ giấy tờ cũ và bổ sung giấy tờ mới
+      ...rest,
+      name: `${values.name.trim()} ${firstName.trim()}`.trim(),
+      email: values.email.trim().toLowerCase(),
+      phone: values.phone.trim(),
+      department: values.department.trim(),
+      position: values.position || values.role || "",
+      role: values.role || values.position || "",
+      address: values.address.trim(),
+      avatarName: avatar?.name ?? values.avatarName,
       attachmentNames: [
-        ...(formData.attachmentNames ?? []),
+        ...(values.attachmentNames ?? []),
         ...files.map((file) => file.name),
       ],
     };
@@ -133,9 +128,9 @@ export default function EmployeeForm({
   };
 
   const removeOldAttachment = (fileName: string) => {
-    handleChange(
+    setValue(
       "attachmentNames",
-      (formData.attachmentNames ?? []).filter((name) => name !== fileName),
+      attachmentNames.filter((name) => name !== fileName),
     );
   };
 
@@ -144,13 +139,13 @@ export default function EmployeeForm({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
       {/* Tiêu đề */}
       <div className="flex items-center gap-3">
         <button
           type="button"
           onClick={onCancel}
-          className="text-xl text-gray-500 hover:text-indigo-600"
+          className="cursor-pointer text-xl text-gray-500 hover:text-indigo-600"
         >
           ←
         </button>
@@ -159,7 +154,6 @@ export default function EmployeeForm({
           <h2 className="text-lg font-semibold text-gray-800">
             {isEdit ? "Chỉnh sửa nhân viên" : "Thêm mới nhân viên"}
           </h2>
-
           <p className="text-sm text-gray-500">
             {isEdit
               ? "Cập nhật thông tin nhân viên"
@@ -172,7 +166,6 @@ export default function EmployeeForm({
       <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-12">
         {/* Cột trái */}
         <div className="space-y-4 xl:col-span-8">
-          {/* Hồ sơ nhân viên */}
           <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
             <h3 className="mb-4 font-semibold text-gray-800">
               Hồ sơ nhân viên
@@ -195,7 +188,7 @@ export default function EmployeeForm({
               </label>
 
               <span className="text-xs text-gray-500">
-                {avatar?.name || formData.avatarName || "Chưa có ảnh đại diện"}
+                {avatar?.name || avatarName || "Chưa có ảnh đại diện"}
               </span>
             </div>
 
@@ -203,163 +196,207 @@ export default function EmployeeForm({
               {/* Họ và tên đệm */}
               <div>
                 <label className={labelClass}>Họ và tên đệm *</label>
-
                 <input
                   type="text"
-                  required
-                  maxLength={100}
-                  value={formData.name}
-                  onChange={(e) => handleChange("name", e.target.value)}
                   placeholder="Nhập họ và tên đệm"
                   className={inputClass}
+                  {...register("name", {
+                    required: "Vui lòng nhập họ và tên đệm.",
+                    maxLength: {
+                      value: 100,
+                      message: "Tối đa 100 ký tự.",
+                    },
+                  })}
                 />
+                {errors.name && (
+                  <p className={errorClass}>{errors.name.message}</p>
+                )}
               </div>
 
               {/* Tên */}
               <div>
                 <label className={labelClass}>Tên *</label>
-
                 <input
                   type="text"
-                  required
-                  maxLength={50}
-                  value={firstName}
-                  onChange={(e) => setFirstName(e.target.value)}
                   placeholder="Nhập tên"
                   className={inputClass}
+                  {...register("firstName", {
+                    required: "Vui lòng nhập tên.",
+                    maxLength: {
+                      value: 50,
+                      message: "Tối đa 50 ký tự.",
+                    },
+                  })}
                 />
+                {errors.firstName && (
+                  <p className={errorClass}>{errors.firstName.message}</p>
+                )}
               </div>
 
               {/* Ngày sinh */}
               <div>
                 <label className={labelClass}>Ngày sinh *</label>
-
                 <input
                   type="date"
-                  required
                   max={today}
-                  value={formData.birthDate ?? ""}
-                  onChange={(e) => handleChange("birthDate", e.target.value)}
                   className={inputClass}
+                  {...register("birthDate", {
+                    required: "Vui lòng chọn ngày sinh.",
+                    validate: (value) =>
+                      !value || value <= today
+                        ? true
+                        : "Ngày sinh không được lớn hơn ngày hiện tại.",
+                  })}
                 />
+                {errors.birthDate && (
+                  <p className={errorClass}>{errors.birthDate.message}</p>
+                )}
               </div>
 
               {/* Giới tính */}
               <div>
                 <label className={labelClass}>Giới tính</label>
-
-                <Select
-                  value={formData.gender ?? "Nam"}
-                  onChange={(value) =>
-                    handleChange("gender", value as EmployeeGender)
-                  }
-                  options={[
-                    { value: "Nam", label: "Nam" },
-                    { value: "Nữ", label: "Nữ" },
-                    { value: "Khác", label: "Khác" },
-                  ]}
-                  className="w-full"
+                <Controller
+                  name="gender"
+                  control={control}
+                  render={({ field }) => (
+                    <Select<EmployeeGender>
+                      value={field.value ?? "Nam"}
+                      onChange={field.onChange}
+                      options={[
+                        { value: "Nam", label: "Nam" },
+                        { value: "Nữ", label: "Nữ" },
+                        { value: "Khác", label: "Khác" },
+                      ]}
+                      className="w-full"
+                    />
+                  )}
                 />
               </div>
 
               {/* Ngày bắt đầu làm việc */}
               <div>
                 <label className={labelClass}>Ngày bắt đầu làm việc *</label>
-
                 <input
                   type="date"
-                  required
-                  value={formData.joinDate}
-                  onChange={(e) => handleChange("joinDate", e.target.value)}
                   className={inputClass}
+                  {...register("joinDate", {
+                    required: "Vui lòng chọn ngày bắt đầu làm việc.",
+                  })}
                 />
+                {errors.joinDate && (
+                  <p className={errorClass}>{errors.joinDate.message}</p>
+                )}
               </div>
 
               {/* Mã nhân viên */}
               <div>
                 <label className={labelClass}>Mã nhân viên *</label>
-
                 <input
                   type="text"
-                  required
                   readOnly={isEdit}
-                  value={formData.employeeCode ?? ""}
-                  onChange={(e) => handleChange("employeeCode", e.target.value)}
                   placeholder="Nhập mã nhân viên"
                   className={`${inputClass} ${
                     isEdit ? "cursor-not-allowed bg-gray-100" : ""
                   }`}
+                  {...register("employeeCode", {
+                    required: "Vui lòng nhập mã nhân viên.",
+                  })}
                 />
+                {errors.employeeCode && (
+                  <p className={errorClass}>{errors.employeeCode.message}</p>
+                )}
               </div>
 
               {/* Thuộc cấp */}
               <div>
                 <label className={labelClass}>Thuộc cấp</label>
-
-                <Select
-                  value={formData.manager ?? ""}
-                  onChange={(value) => handleChange("manager", value)}
-                  options={[
-                    { value: "", label: "Vui lòng chọn" },
-                    { value: "Tiểu học", label: "Tiểu học" },
-                    { value: "THCS", label: "THCS" },
-                    { value: "THPT", label: "THPT" },
-                    { value: "Quản lý", label: "Quản lý" },
-                    { value: "Nhân viên", label: "Nhân viên" },
-                    { value: "Trưởng phòng", label: "Trưởng phòng" },
-                  ]}
-                  className="w-full"
+                <Controller
+                  name="manager"
+                  control={control}
+                  render={({ field }) => (
+                    <Select<string>
+                      value={field.value ?? ""}
+                      onChange={field.onChange}
+                      options={[
+                        { value: "", label: "Vui lòng chọn" },
+                        { value: "Tiểu học", label: "Tiểu học" },
+                        { value: "THCS", label: "THCS" },
+                        { value: "THPT", label: "THPT" },
+                        { value: "Quản lý", label: "Quản lý" },
+                        { value: "Nhân viên", label: "Nhân viên" },
+                        { value: "Trưởng phòng", label: "Trưởng phòng" },
+                      ]}
+                      className="w-full"
+                    />
+                  )}
                 />
               </div>
 
               {/* Số điện thoại */}
               <div>
                 <label className={labelClass}>Số điện thoại *</label>
-
                 <input
                   type="tel"
-                  required
-                  pattern="(0[0-9]{9}|\+84[0-9]{9})"
-                  title="Nhập số điện thoại gồm 10 số hoặc dạng +84xxxxxxxxx"
-                  value={formData.phone}
-                  onChange={(e) => handleChange("phone", e.target.value)}
                   placeholder="Nhập số điện thoại"
                   className={inputClass}
+                  {...register("phone", {
+                    required: "Vui lòng nhập số điện thoại.",
+                    pattern: {
+                      value: /^(0[0-9]{9}|\+84[0-9]{9})$/,
+                      message:
+                        "Số điện thoại không hợp lệ. Nhập 10 số hoặc dạng +84.",
+                    },
+                  })}
                 />
+                {errors.phone && (
+                  <p className={errorClass}>{errors.phone.message}</p>
+                )}
               </div>
 
               {/* Địa chỉ */}
               <div className="md:col-span-2">
                 <label className={labelClass}>Địa chỉ *</label>
-
                 <input
                   type="text"
-                  required
-                  value={formData.address}
-                  onChange={(e) => handleChange("address", e.target.value)}
                   placeholder="Nhập địa chỉ"
                   className={inputClass}
+                  {...register("address", {
+                    required: "Vui lòng nhập địa chỉ.",
+                  })}
                 />
+                {errors.address && (
+                  <p className={errorClass}>{errors.address.message}</p>
+                )}
               </div>
 
               {/* Phòng ban */}
               <div className="md:col-span-2">
                 <label className={labelClass}>Phòng ban *</label>
-
-                <Select
-                  value={formData.department}
-                  onChange={(value) => handleChange("department", value)}
-                  options={[
-                    { value: "", label: "Lựa chọn" },
-                    { value: "Nhân sự", label: "Nhân sự" },
-                    { value: "Kế toán", label: "Kế toán" },
-                    { value: "Kỹ thuật", label: "Kỹ thuật" },
-                    { value: "Marketing", label: "Marketing" },
-                    { value: "Kinh doanh", label: "Kinh doanh" },
-                    { value: "Phòng dịch vụ", label: "Phòng dịch vụ" },
-                  ]}
-                  className="w-full"
+                <Controller
+                  name="department"
+                  control={control}
+                  rules={{ required: "Vui lòng chọn phòng ban." }}
+                  render={({ field }) => (
+                    <Select<string>
+                      value={field.value}
+                      onChange={field.onChange}
+                      options={[
+                        { value: "", label: "Lựa chọn" },
+                        { value: "Nhân sự", label: "Nhân sự" },
+                        { value: "Kế toán", label: "Kế toán" },
+                        { value: "Kỹ thuật", label: "Kỹ thuật" },
+                        { value: "Marketing", label: "Marketing" },
+                        { value: "Kinh doanh", label: "Kinh doanh" },
+                        { value: "Phòng dịch vụ", label: "Phòng dịch vụ" },
+                      ]}
+                      className="w-full"
+                    />
+                  )}
                 />
+                {errors.department && (
+                  <p className={errorClass}>{errors.department.message}</p>
+                )}
               </div>
             </div>
           </section>
@@ -376,9 +413,7 @@ export default function EmployeeForm({
               <span className="mb-2 rounded-md border bg-white px-4 py-2 text-sm">
                 Tải lên
               </span>
-
               <span className="text-sm text-gray-500">PDF, JPG, JPEG, PNG</span>
-
               <input
                 type="file"
                 multiple
@@ -388,25 +423,22 @@ export default function EmployeeForm({
               />
             </label>
 
-            {/* Giấy tờ cũ */}
-            {(formData.attachmentNames ?? []).length > 0 && (
+            {attachmentNames.length > 0 && (
               <div className="mt-4">
                 <p className="mb-2 text-sm font-medium text-gray-700">
                   Giấy tờ hiện có
                 </p>
-
                 <ul className="space-y-2">
-                  {formData.attachmentNames?.map((fileName, index) => (
+                  {attachmentNames.map((fileName, index) => (
                     <li
                       key={`${fileName}-${index}`}
                       className="flex items-center justify-between rounded-lg bg-gray-50 px-3 py-2 text-sm"
                     >
                       <span className="truncate">{fileName}</span>
-
                       <button
                         type="button"
                         onClick={() => removeOldAttachment(fileName)}
-                        className="ml-3 text-red-500 hover:text-red-700"
+                        className="ml-3 cursor-pointer text-red-500 hover:text-red-700"
                       >
                         Xóa
                       </button>
@@ -416,13 +448,11 @@ export default function EmployeeForm({
               </div>
             )}
 
-            {/* Giấy tờ mới */}
             {files.length > 0 && (
               <div className="mt-4">
                 <p className="mb-2 text-sm font-medium text-gray-700">
                   Giấy tờ mới
                 </p>
-
                 <ul className="space-y-2">
                   {files.map((file, index) => (
                     <li
@@ -430,11 +460,10 @@ export default function EmployeeForm({
                       className="flex items-center justify-between rounded-lg bg-indigo-50 px-3 py-2 text-sm"
                     >
                       <span className="truncate">{file.name}</span>
-
                       <button
                         type="button"
                         onClick={() => removeNewAttachment(index)}
-                        className="ml-3 text-red-500 hover:text-red-700"
+                        className="ml-3 cursor-pointer text-red-500 hover:text-red-700"
                       >
                         Xóa
                       </button>
@@ -448,26 +477,31 @@ export default function EmployeeForm({
 
         {/* Cột phải */}
         <div className="space-y-4 xl:col-span-4">
-          {/* Trạng thái làm việc: chỉ hiện khi Edit */}
           {isEdit && (
             <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
               <h3 className="mb-4 font-semibold text-gray-800">
                 Trạng thái làm việc
               </h3>
-
               <label className={labelClass}>Trạng thái *</label>
-
-              <Select
-                value={formData.status}
-                onChange={(value) =>
-                  handleChange("status", value as EmployeeStatus)
-                }
-                options={[
-                  { value: "Đang làm việc", label: "Đang làm việc" },
-                  { value: "Đã nghỉ việc", label: "Đã nghỉ việc" },
-                ]}
-                className="w-full"
+              <Controller
+                name="status"
+                control={control}
+                rules={{ required: "Vui lòng chọn trạng thái." }}
+                render={({ field }) => (
+                  <Select<EmployeeStatus>
+                    value={field.value}
+                    onChange={field.onChange}
+                    options={[
+                      { value: "Đang làm việc", label: "Đang làm việc" },
+                      { value: "Đã nghỉ việc", label: "Đã nghỉ việc" },
+                    ]}
+                    className="w-full"
+                  />
+                )}
               />
+              {errors.status && (
+                <p className={errorClass}>{errors.status.message}</p>
+              )}
             </section>
           )}
 
@@ -476,41 +510,55 @@ export default function EmployeeForm({
             <h3 className="mb-4 font-semibold text-gray-800">
               Tài khoản đăng nhập SSO
             </h3>
-
             <label className={labelClass}>Email *</label>
-
             <input
               type="email"
-              required
-              maxLength={150}
-              value={formData.email}
-              onChange={(e) => handleChange("email", e.target.value)}
               placeholder="example@gmail.com"
               className={inputClass}
+              {...register("email", {
+                required: "Vui lòng nhập email.",
+                maxLength: {
+                  value: 150,
+                  message: "Tối đa 150 ký tự.",
+                },
+                pattern: {
+                  value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+                  message: "Email không hợp lệ.",
+                },
+              })}
             />
+            {errors.email && (
+              <p className={errorClass}>{errors.email.message}</p>
+            )}
           </section>
 
           {/* Vai trò */}
           <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
             <h3 className="mb-4 font-semibold text-gray-800">Vai trò khác</h3>
-
             <label className={labelClass}>Vai trò *</label>
-
-            <Select
-              value={formData.role || formData.position}
-              onChange={(value) => {
-                handleChange("role", value);
-                handleChange("position", value);
-              }}
-              options={[
-                { value: "", label: "Vui lòng chọn" },
-                { value: "Nhân viên", label: "Nhân viên" },
-                { value: "Trưởng nhóm", label: "Trưởng nhóm" },
-                { value: "Quản lý", label: "Quản lý" },
-                { value: "Quản trị viên", label: "Quản trị viên" },
-              ]}
-              className="w-full"
+            <Controller
+              name="role"
+              control={control}
+              rules={{ required: "Vui lòng chọn vai trò." }}
+              render={({ field }) => (
+                <Select<string>
+                  value={field.value || positionValue}
+                  onChange={(value) => {
+                    field.onChange(value);
+                    setValue("position", value, { shouldValidate: true });
+                  }}
+                  options={[
+                    { value: "", label: "Vui lòng chọn" },
+                    { value: "Nhân viên", label: "Nhân viên" },
+                    { value: "Trưởng nhóm", label: "Trưởng nhóm" },
+                    { value: "Quản lý", label: "Quản lý" },
+                    { value: "Quản trị viên", label: "Quản trị viên" },
+                  ]}
+                  className="w-full"
+                />
+              )}
             />
+            {errors.role && <p className={errorClass}>{errors.role.message}</p>}
           </section>
         </div>
       </div>
@@ -522,7 +570,7 @@ export default function EmployeeForm({
             <button
               type="button"
               onClick={onDelete}
-              className="rounded-lg bg-red-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-red-700"
+              className="cursor-pointer rounded-lg bg-red-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-red-700"
             >
               Xóa bản ghi
             </button>
@@ -533,14 +581,14 @@ export default function EmployeeForm({
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-lg border border-gray-300 bg-white px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+            className="cursor-pointer rounded-lg border border-gray-300 bg-white px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
           >
             Hủy thay đổi
           </button>
 
           <button
             type="submit"
-            className="rounded-lg bg-gray-900 px-5 py-2.5 text-sm font-medium text-white hover:bg-gray-700"
+            className="cursor-pointer rounded-lg bg-gray-900 px-5 py-2.5 text-sm font-medium text-white hover:bg-gray-700"
           >
             {isEdit ? "Cập nhật" : "Thêm mới"}
           </button>
