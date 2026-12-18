@@ -5,6 +5,7 @@ import type { Employee } from "@/types/employee";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useEmployees } from "@/contexts/EmployeeContext";
+import Select from "@/components/ui/Select";
 
 interface EmployeeTableProps {
   employeeList: Employee[];
@@ -119,24 +120,21 @@ export default function EmployeeTable({ employeeList }: EmployeeTableProps) {
         </div>
 
         {/* Bộ lọc phòng ban */}
-        <div className="mb-4">
-          <select
-            value={departmentFilter}
-            onChange={(e) => {
-              setDepartmentFilter(e.target.value);
-              setCurrentPage(1);
-            }}
-            className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm shadow-sm outline-none focus:border-gray-400"
-          >
-            <option value="Tất cả">Phòng ban: Tất cả</option>
-
-            {departments.map((department) => (
-              <option key={department} value={department}>
-                {department}
-              </option>
-            ))}
-          </select>
-        </div>
+        <Select
+          value={departmentFilter}
+          onChange={(nextDepartment) => {
+            setDepartmentFilter(nextDepartment);
+            setCurrentPage(1);
+          }}
+          options={[
+            { value: "Tất cả", label: "Phòng ban: Tất cả" },
+            ...departments.map((department) => ({
+              value: department,
+              label: department,
+            })),
+          ]}
+          className="mb-4"
+        />
 
         {/* Thống kê nhân viên */}
         <div className="mb-4 grid grid-cols-1 gap-1 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm md:grid-cols-3">
@@ -276,19 +274,17 @@ export default function EmployeeTable({ employeeList }: EmployeeTableProps) {
         <div className="flex flex-col gap-3 border-t border-gray-200 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           {/* Chọn số bản ghi */}
           <div className="flex items-center gap-2 text-sm text-gray-600">
-            <select
+            <Select
               value={pageSize}
-              onChange={(e) => {
-                setPageSize(Number(e.target.value));
+              onChange={(nextSize) => {
+                setPageSize(nextSize);
                 setCurrentPage(1);
               }}
-              className="rounded-lg border border-gray-200 bg-white px-3 py-2 outline-none"
-            >
-              <option value={10}>10</option>
-              <option value={20}>20</option>
-              <option value={50}>50</option>
-              <option value={100}>100</option>
-            </select>
+              options={[10, 20, 50, 100].map((size) => ({
+                value: size,
+                label: String(size),
+              }))}
+            />
 
             <span>bản ghi/trang</span>
           </div>

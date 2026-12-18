@@ -1,7 +1,8 @@
-
 "use client";
 
 import { useState } from "react";
+import Select from "@/components/ui/Select";
+
 import type {
   Employee,
   EmployeeGender,
@@ -78,12 +79,11 @@ export default function EmployeeForm({
   const inputClass =
     "w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100";
 
-  const labelClass =
-    "mb-1.5 block text-sm font-medium text-gray-700";
+  const labelClass = "mb-1.5 block text-sm font-medium text-gray-700";
 
   const handleChange = <K extends keyof EmployeeFormData>(
     field: K,
-    value: EmployeeFormData[K]
+    value: EmployeeFormData[K],
   ) => {
     setFormData((prev) => ({
       ...prev,
@@ -135,9 +135,7 @@ export default function EmployeeForm({
   const removeOldAttachment = (fileName: string) => {
     handleChange(
       "attachmentNames",
-      (formData.attachmentNames ?? []).filter(
-        (name) => name !== fileName
-      )
+      (formData.attachmentNames ?? []).filter((name) => name !== fileName),
     );
   };
 
@@ -147,7 +145,6 @@ export default function EmployeeForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-
       {/* Tiêu đề */}
       <div className="flex items-center gap-3">
         <button
@@ -173,10 +170,8 @@ export default function EmployeeForm({
 
       {/* Nội dung form */}
       <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-12">
-
         {/* Cột trái */}
         <div className="space-y-4 xl:col-span-8">
-
           {/* Hồ sơ nhân viên */}
           <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
             <h3 className="mb-4 font-semibold text-gray-800">
@@ -191,40 +186,30 @@ export default function EmployeeForm({
 
               <label className="cursor-pointer rounded-lg border border-gray-300 px-4 py-2 text-sm hover:bg-gray-50">
                 Tải ảnh lên
-
                 <input
                   type="file"
                   accept="image/*"
                   className="hidden"
-                  onChange={(e) =>
-                    setAvatar(e.target.files?.[0] ?? null)
-                  }
+                  onChange={(e) => setAvatar(e.target.files?.[0] ?? null)}
                 />
               </label>
 
               <span className="text-xs text-gray-500">
-                {avatar?.name ||
-                  formData.avatarName ||
-                  "Chưa có ảnh đại diện"}
+                {avatar?.name || formData.avatarName || "Chưa có ảnh đại diện"}
               </span>
             </div>
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-
               {/* Họ và tên đệm */}
               <div>
-                <label className={labelClass}>
-                  Họ và tên đệm *
-                </label>
+                <label className={labelClass}>Họ và tên đệm *</label>
 
                 <input
                   type="text"
                   required
                   maxLength={100}
                   value={formData.name}
-                  onChange={(e) =>
-                    handleChange("name", e.target.value)
-                  }
+                  onChange={(e) => handleChange("name", e.target.value)}
                   placeholder="Nhập họ và tên đệm"
                   className={inputClass}
                 />
@@ -254,9 +239,7 @@ export default function EmployeeForm({
                   required
                   max={today}
                   value={formData.birthDate ?? ""}
-                  onChange={(e) =>
-                    handleChange("birthDate", e.target.value)
-                  }
+                  onChange={(e) => handleChange("birthDate", e.target.value)}
                   className={inputClass}
                 />
               </div>
@@ -265,53 +248,43 @@ export default function EmployeeForm({
               <div>
                 <label className={labelClass}>Giới tính</label>
 
-                <select
+                <Select
                   value={formData.gender ?? "Nam"}
-                  onChange={(e) =>
-                    handleChange(
-                      "gender",
-                      e.target.value as EmployeeGender
-                    )
+                  onChange={(value) =>
+                    handleChange("gender", value as EmployeeGender)
                   }
-                  className={inputClass}
-                >
-                  <option value="Nam">Nam</option>
-                  <option value="Nữ">Nữ</option>
-                  <option value="Khác">Khác</option>
-                </select>
+                  options={[
+                    { value: "Nam", label: "Nam" },
+                    { value: "Nữ", label: "Nữ" },
+                    { value: "Khác", label: "Khác" },
+                  ]}
+                  className="w-full"
+                />
               </div>
 
               {/* Ngày bắt đầu làm việc */}
               <div>
-                <label className={labelClass}>
-                  Ngày bắt đầu làm việc *
-                </label>
+                <label className={labelClass}>Ngày bắt đầu làm việc *</label>
 
                 <input
                   type="date"
                   required
                   value={formData.joinDate}
-                  onChange={(e) =>
-                    handleChange("joinDate", e.target.value)
-                  }
+                  onChange={(e) => handleChange("joinDate", e.target.value)}
                   className={inputClass}
                 />
               </div>
 
               {/* Mã nhân viên */}
               <div>
-                <label className={labelClass}>
-                  Mã nhân viên *
-                </label>
+                <label className={labelClass}>Mã nhân viên *</label>
 
                 <input
                   type="text"
                   required
                   readOnly={isEdit}
                   value={formData.employeeCode ?? ""}
-                  onChange={(e) =>
-                    handleChange("employeeCode", e.target.value)
-                  }
+                  onChange={(e) => handleChange("employeeCode", e.target.value)}
                   placeholder="Nhập mã nhân viên"
                   className={`${inputClass} ${
                     isEdit ? "cursor-not-allowed bg-gray-100" : ""
@@ -323,28 +296,25 @@ export default function EmployeeForm({
               <div>
                 <label className={labelClass}>Thuộc cấp</label>
 
-                <select
+                <Select
                   value={formData.manager ?? ""}
-                  onChange={(e) =>
-                    handleChange("manager", e.target.value)
-                  }
-                  className={inputClass}
-                >
-                  <option value="">Vui lòng chọn</option>
-                  <option value="Tiểu học">Tiểu học</option>
-                  <option value="THCS">THCS</option>
-                  <option value="THPT">THPT</option>
-                  <option value="Quản lý">Quản lý</option>
-                  <option value="Nhân viên">Nhân viên</option>
-                  <option value="Trưởng phòng">Trưởng phòng</option>
-                </select>
+                  onChange={(value) => handleChange("manager", value)}
+                  options={[
+                    { value: "", label: "Vui lòng chọn" },
+                    { value: "Tiểu học", label: "Tiểu học" },
+                    { value: "THCS", label: "THCS" },
+                    { value: "THPT", label: "THPT" },
+                    { value: "Quản lý", label: "Quản lý" },
+                    { value: "Nhân viên", label: "Nhân viên" },
+                    { value: "Trưởng phòng", label: "Trưởng phòng" },
+                  ]}
+                  className="w-full"
+                />
               </div>
 
               {/* Số điện thoại */}
               <div>
-                <label className={labelClass}>
-                  Số điện thoại *
-                </label>
+                <label className={labelClass}>Số điện thoại *</label>
 
                 <input
                   type="tel"
@@ -352,9 +322,7 @@ export default function EmployeeForm({
                   pattern="(0[0-9]{9}|\+84[0-9]{9})"
                   title="Nhập số điện thoại gồm 10 số hoặc dạng +84xxxxxxxxx"
                   value={formData.phone}
-                  onChange={(e) =>
-                    handleChange("phone", e.target.value)
-                  }
+                  onChange={(e) => handleChange("phone", e.target.value)}
                   placeholder="Nhập số điện thoại"
                   className={inputClass}
                 />
@@ -368,9 +336,7 @@ export default function EmployeeForm({
                   type="text"
                   required
                   value={formData.address}
-                  onChange={(e) =>
-                    handleChange("address", e.target.value)
-                  }
+                  onChange={(e) => handleChange("address", e.target.value)}
                   placeholder="Nhập địa chỉ"
                   className={inputClass}
                 />
@@ -380,22 +346,20 @@ export default function EmployeeForm({
               <div className="md:col-span-2">
                 <label className={labelClass}>Phòng ban *</label>
 
-                <select
-                  required
+                <Select
                   value={formData.department}
-                  onChange={(e) =>
-                    handleChange("department", e.target.value)
-                  }
-                  className={inputClass}
-                >
-                  <option value="">Lựa chọn</option>
-                  <option value="Nhân sự">Nhân sự</option>
-                  <option value="Kế toán">Kế toán</option>
-                  <option value="Kỹ thuật">Kỹ thuật</option>
-                  <option value="Marketing">Marketing</option>
-                  <option value="Kinh doanh">Kinh doanh</option>
-                  <option value="Phòng dịch vụ">Phòng dịch vụ</option>
-                </select>
+                  onChange={(value) => handleChange("department", value)}
+                  options={[
+                    { value: "", label: "Lựa chọn" },
+                    { value: "Nhân sự", label: "Nhân sự" },
+                    { value: "Kế toán", label: "Kế toán" },
+                    { value: "Kỹ thuật", label: "Kỹ thuật" },
+                    { value: "Marketing", label: "Marketing" },
+                    { value: "Kinh doanh", label: "Kinh doanh" },
+                    { value: "Phòng dịch vụ", label: "Phòng dịch vụ" },
+                  ]}
+                  className="w-full"
+                />
               </div>
             </div>
           </section>
@@ -406,18 +370,14 @@ export default function EmployeeForm({
               Giấy tờ đính kèm
             </h3>
 
-            <label className={labelClass}>
-              Tải bản scan giấy tờ
-            </label>
+            <label className={labelClass}>Tải bản scan giấy tờ</label>
 
             <label className="flex min-h-32 cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed border-gray-300 bg-gray-50 p-5 transition hover:border-indigo-400 hover:bg-indigo-50">
               <span className="mb-2 rounded-md border bg-white px-4 py-2 text-sm">
                 Tải lên
               </span>
 
-              <span className="text-sm text-gray-500">
-                PDF, JPG, JPEG, PNG
-              </span>
+              <span className="text-sm text-gray-500">PDF, JPG, JPEG, PNG</span>
 
               <input
                 type="file"
@@ -488,7 +448,6 @@ export default function EmployeeForm({
 
         {/* Cột phải */}
         <div className="space-y-4 xl:col-span-4">
-
           {/* Trạng thái làm việc: chỉ hiện khi Edit */}
           {isEdit && (
             <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
@@ -498,25 +457,17 @@ export default function EmployeeForm({
 
               <label className={labelClass}>Trạng thái *</label>
 
-              <select
-                required
+              <Select
                 value={formData.status}
-                onChange={(e) =>
-                  handleChange(
-                    "status",
-                    e.target.value as EmployeeStatus
-                  )
+                onChange={(value) =>
+                  handleChange("status", value as EmployeeStatus)
                 }
-                className={inputClass}
-              >
-                <option value="Đang làm việc">
-                  Đang làm việc
-                </option>
-
-                <option value="Đã nghỉ việc">
-                  Đã nghỉ việc
-                </option>
-              </select>
+                options={[
+                  { value: "Đang làm việc", label: "Đang làm việc" },
+                  { value: "Đã nghỉ việc", label: "Đã nghỉ việc" },
+                ]}
+                className="w-full"
+              />
             </section>
           )}
 
@@ -533,9 +484,7 @@ export default function EmployeeForm({
               required
               maxLength={150}
               value={formData.email}
-              onChange={(e) =>
-                handleChange("email", e.target.value)
-              }
+              onChange={(e) => handleChange("email", e.target.value)}
               placeholder="example@gmail.com"
               className={inputClass}
             />
@@ -543,27 +492,25 @@ export default function EmployeeForm({
 
           {/* Vai trò */}
           <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-            <h3 className="mb-4 font-semibold text-gray-800">
-              Vai trò khác
-            </h3>
+            <h3 className="mb-4 font-semibold text-gray-800">Vai trò khác</h3>
 
             <label className={labelClass}>Vai trò *</label>
 
-            <select
-              required
+            <Select
               value={formData.role || formData.position}
-              onChange={(e) => {
-                handleChange("role", e.target.value);
-                handleChange("position", e.target.value);
+              onChange={(value) => {
+                handleChange("role", value);
+                handleChange("position", value);
               }}
-              className={inputClass}
-            >
-              <option value="">Vui lòng chọn</option>
-              <option value="Nhân viên">Nhân viên</option>
-              <option value="Trưởng nhóm">Trưởng nhóm</option>
-              <option value="Quản lý">Quản lý</option>
-              <option value="Quản trị viên">Quản trị viên</option>
-            </select>
+              options={[
+                { value: "", label: "Vui lòng chọn" },
+                { value: "Nhân viên", label: "Nhân viên" },
+                { value: "Trưởng nhóm", label: "Trưởng nhóm" },
+                { value: "Quản lý", label: "Quản lý" },
+                { value: "Quản trị viên", label: "Quản trị viên" },
+              ]}
+              className="w-full"
+            />
           </section>
         </div>
       </div>
