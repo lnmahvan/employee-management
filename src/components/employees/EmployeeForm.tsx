@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import Select from "@/components/ui/Select";
 import { EMPLOYEE_DEPARTMENTS } from "@/constants/employeeOptions";
@@ -11,7 +11,14 @@ import type {
   EmployeeStatus,
 } from "@/types/employee";
 
-type EmployeeFormData = Omit<Employee, "id">;
+export type EmployeeFormData = Omit<Employee, "id">;
+
+export interface EmployeeFormSubmitPayload {
+  data: EmployeeFormData;
+  avatarFile: File | null;
+  newFiles: File[];
+  removedAttachmentNames: string[];
+}
 
 interface EmployeeFormValues extends EmployeeFormData {
   firstName: string;
@@ -20,9 +27,10 @@ interface EmployeeFormValues extends EmployeeFormData {
 interface EmployeeFormProps {
   form_type: "add" | "edit";
   initialData?: Employee;
-  onSave: (employee: EmployeeFormData) => void;
+  isSubmitting?: boolean;
+  onSave: (payload: EmployeeFormSubmitPayload) => void | Promise<void>;
   onCancel: () => void;
-  onDelete?: () => void;
+  onDelete?: () => void | Promise<void>;
 }
 
 function normalizeDate(date?: string) {
@@ -43,10 +51,16 @@ function normalizeDate(date?: string) {
 
   return "";
 }
-
+export interface EmployeeFormSubmitPayload {
+  data: EmployeeFormData;
+  avatarFile: File | null;
+  newFiles: File[];
+  removedAttachmentNames: string[];
+}
 export default function EmployeeForm({
   form_type,
   initialData,
+  isSubmitting = false,
   onSave,
   onCancel,
   onDelete,
@@ -68,6 +82,7 @@ export default function EmployeeForm({
     handleSubmit,
     setValue,
     watch,
+    reset,
     formState: { errors },
   } = useForm<EmployeeFormValues>({
     defaultValues: {
@@ -89,10 +104,37 @@ export default function EmployeeForm({
       attachmentNames: initialData?.attachmentNames ?? [],
     },
   });
+  useEffect(() => {
+    if (!isEdit || !initialData) return;
 
+    const parts = initialData.name.trim().split(/\s+/);
+    const firstName = parts.pop() ?? "";
+    const lastName = parts.join(" ");
+
+    reset({
+      name: lastName,
+      firstName,
+      email: initialData.email ?? "",
+      phone: initialData.phone ?? "",
+      gender: initialData.gender ?? "Nam",
+      birthDate: normalizeDate(initialData.birthDate),
+      employeeCode: initialData.employeeCode ?? "",
+      department: initialData.department ?? "",
+      position: initialData.position ?? "",
+      role: initialData.role ?? initialData.position ?? "",
+      manager: initialData.manager ?? "",
+      joinDate: normalizeDate(initialData.joinDate),
+      status: initialData.status ?? "Đang làm việc",
+      address: initialData.address ?? "",
+      avatarName: initialData.avatarName ?? "",
+      attachmentNames: initialData.attachmentNames ?? [],
+    });
+
+    setAvatar(null);
+    setFiles([]);
+  }, [isEdit, initialData, reset]);
   const avatarName = watch("avatarName");
   const attachmentNames = watch("attachmentNames") ?? [];
-  const roleValue = watch("role");
   const positionValue = watch("position");
 
   const inputClass =
@@ -100,8 +142,14 @@ export default function EmployeeForm({
   const errorClass = "mt-1 text-xs text-red-600";
   const labelClass = "mb-1.5 block text-sm font-medium text-gray-700";
 
-  const onSubmit = (values: EmployeeFormValues) => {
+  const onSubmit = async (values: EmployeeFormValues) => {
     const { firstName, ...rest } = values;
+
+    const originalAttachments = initialData?.attachmentNames ?? [];
+    const keptAttachments = values.attachmentNames ?? [];
+    const removedAttachmentNames = originalAttachments.filter(
+      (name) => !keptAttachments.includes(name),
+    );
 
     const employeeData: EmployeeFormData = {
       ...rest,
@@ -112,14 +160,17 @@ export default function EmployeeForm({
       position: values.position || values.role || "",
       role: values.role || values.position || "",
       address: values.address.trim(),
-      avatarName: avatar?.name ?? values.avatarName,
-      attachmentNames: [
-        ...(values.attachmentNames ?? []),
-        ...files.map((file) => file.name),
-      ],
+      avatarName:
+        avatar?.name || values.avatarName || initialData?.avatarName || "",
+      attachmentNames: [...keptAttachments, ...files.map((file) => file.name)],
     };
 
-    onSave(employeeData);
+    await onSave({
+      data: employeeData,
+      avatarFile: avatar,
+      newFiles: files,
+      removedAttachmentNames,
+    });
   };
 
   const handleFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -541,7 +592,7 @@ export default function EmployeeForm({
               rules={{ required: "Vui lòng chọn vai trò." }}
               render={({ field }) => (
                 <Select<string>
-                  value={field.value || positionValue}
+                  value={field.value ?? ""}
                   onChange={(value) => {
                     field.onChange(value);
                     setValue("position", value, { shouldValidate: true });
@@ -587,9 +638,10 @@ export default function EmployeeForm({
 
           <button
             type="submit"
-            className="cursor-pointer rounded-lg bg-gray-900 px-5 py-2.5 text-sm font-medium text-white hover:bg-gray-700"
+            disabled={isSubmitting}
+            className="cursor-pointer rounded-lg bg-gray-900 px-5 py-2.5 text-sm font-medium text-white hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {isEdit ? "Cập nhật" : "Thêm mới"}
+            {isSubmitting ? "Đang lưu..." : isEdit ? "Cập nhật" : "Thêm mới"}
           </button>
         </div>
       </div>

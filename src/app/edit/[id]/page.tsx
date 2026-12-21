@@ -1,40 +1,47 @@
 "use client";
 
+import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import EmployeeForm from "@/components/employees/EmployeeForm";
+import EmployeeForm, {
+  type EmployeeFormSubmitPayload,
+} from "@/components/employees/EmployeeForm";
 import { useEmployees } from "@/contexts/EmployeeContext";
-import type { Employee } from "@/types/employee";
-
-type EmployeeInput = Omit<Employee, "id">;
 
 export default function EditEmployeePage() {
   const router = useRouter();
   const params = useParams<{ id: string }>();
 
-  const {
-    getEmployeeById,
-    updateEmployee,
-    deleteEmployee,
-  } = useEmployees();
+  const { getEmployeeById, updateEmployee, deleteEmployee } = useEmployees();
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const employee = getEmployeeById(params.id);
 
-  const handleSave = (data: EmployeeInput) => {
-    updateEmployee(params.id, data);
-    router.push("/");
+  const handleSave = async (payload: EmployeeFormSubmitPayload) => {
+    setIsSubmitting(true);
+    try {
+      await updateEmployee(params.id, payload.data);
+      router.push("/");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!employee) return;
 
     const confirmed = window.confirm(
-      `Bạn có chắc chắn muốn xóa nhân viên ${employee.name}?`
+      `Bạn có chắc chắn muốn xóa nhân viên ${employee.name}?`,
     );
 
     if (!confirmed) return;
 
-    deleteEmployee(employee.id);
-    router.push("/");
+    setIsSubmitting(true);
+    try {
+      await deleteEmployee(employee.id);
+      router.push("/");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   if (!employee) {
@@ -47,6 +54,7 @@ export default function EditEmployeePage() {
         key={employee.id}
         form_type="edit"
         initialData={employee}
+        isSubmitting={isSubmitting}
         onSave={handleSave}
         onCancel={() => router.push("/")}
         onDelete={handleDelete}
