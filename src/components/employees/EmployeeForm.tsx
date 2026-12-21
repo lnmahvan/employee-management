@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import Select from "@/components/ui/Select";
+import { EMPLOYEE_DEPARTMENTS } from "@/constants/employeeOptions";
 
 import type {
   Employee,
@@ -383,12 +384,10 @@ export default function EmployeeForm({
                       onChange={field.onChange}
                       options={[
                         { value: "", label: "Lựa chọn" },
-                        { value: "Nhân sự", label: "Nhân sự" },
-                        { value: "Kế toán", label: "Kế toán" },
-                        { value: "Kỹ thuật", label: "Kỹ thuật" },
-                        { value: "Marketing", label: "Marketing" },
-                        { value: "Kinh doanh", label: "Kinh doanh" },
-                        { value: "Phòng dịch vụ", label: "Phòng dịch vụ" },
+                        ...EMPLOYEE_DEPARTMENTS.map((department) => ({
+                          value: department,
+                          label: department,
+                        })),
                       ]}
                       className="w-full"
                     />

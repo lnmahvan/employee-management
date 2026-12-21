@@ -4,8 +4,8 @@ import EmployeeRow from "./EmployeeRow";
 import type { Employee } from "@/types/employee";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useEmployees } from "@/contexts/EmployeeContext";
 import Select from "@/components/ui/Select";
+import { EMPLOYEE_DEPARTMENTS } from "@/constants/employeeOptions";
 
 interface EmployeeTableProps {
   employeeList: Employee[];
@@ -13,30 +13,30 @@ interface EmployeeTableProps {
 
 export default function EmployeeTable({ employeeList }: EmployeeTableProps) {
   const router = useRouter();
-  const { deleteEmployee } = useEmployees();
 
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("Tất cả");
-  const [departmentFilter, setDepartmentFilter] = useState("Tất cả");
+  const [departmentFilter, setDepartmentFilter] = useState("");
 
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
   const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
 
-  // Lấy danh sách phòng ban duy nhất từ danh sách nhân viên
-  const departments = Array.from(
-    new Set(employeeList.map((employee) => employee.department)),
+  // Danh sách nhân viên thuộc phòng ban đang chọn.
+  // Khi chưa chọn phòng ban, thống kê được tính trên toàn bộ nhân viên.
+  const departmentEmployees = employeeList.filter(
+    (employee) =>
+      !departmentFilter || employee.department === departmentFilter,
   );
-  // Thống kê số lượng nhân viên theo trạng thái
-  const stats = {
-    total: employeeList.length,
 
-    working: employeeList.filter(
+  // Thống kê thay đổi theo phòng ban đang chọn.
+  const stats = {
+    total: departmentEmployees.length,
+    working: departmentEmployees.filter(
       (employee) => employee.status === "Đang làm việc",
     ).length,
-
-    resigned: employeeList.filter(
+    resigned: departmentEmployees.filter(
       (employee) => employee.status === "Đã nghỉ việc",
     ).length,
   };
@@ -54,16 +54,28 @@ export default function EmployeeTable({ employeeList }: EmployeeTableProps) {
       statusFilter === "Tất cả" || employee.status === statusFilter;
 
     const matchesDepartment =
-      departmentFilter === "Tất cả" || employee.department === departmentFilter;
+      !departmentFilter || employee.department === departmentFilter;
 
     return matchesSearch && matchesStatus && matchesDepartment;
   });
 
+  // Chuyển ngày về timestamp để hỗ trợ cả YYYY-MM-DD và DD/MM/YYYY.
+  const getJoinDateTime = (date: string) => {
+    if (!date) return 0;
+    const normalized = date.includes("/")
+      ? (() => {
+          const [day, month, year] = date.split("/");
+          return `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
+        })()
+      : date;
+    const timestamp = new Date(`${normalized}T00:00:00`).getTime();
+    return Number.isNaN(timestamp) ? 0 : timestamp;
+  };
+
   // 2. Sắp xếp theo ngày vào làm
   const sortedEmployees = [...filteredEmployees].sort((a, b) => {
-    const dateA = new Date(a.joinDate).getTime();
-    const dateB = new Date(b.joinDate).getTime();
-
+    const dateA = getJoinDateTime(a.joinDate);
+    const dateB = getJoinDateTime(b.joinDate);
     return sortOrder === "newest" ? dateB - dateA : dateA - dateB;
   });
 
@@ -78,17 +90,6 @@ export default function EmployeeTable({ employeeList }: EmployeeTableProps) {
 
   // 4. Lấy nhân viên của trang hiện tại
   const paginatedEmployees = sortedEmployees.slice(startIndex, endIndex);
-
-  // Xóa nhân viên
-  const handleDeleteEmployee = (employee: Employee) => {
-    const confirmed = window.confirm(
-      `Bạn có chắc chắn muốn xóa nhân viên ${employee.name}?`,
-    );
-
-    if (!confirmed) return;
-
-    deleteEmployee(employee.id);
-  };
 
   return (
     <div className="mt-6 w-full min-w-0">
@@ -122,15 +123,19 @@ export default function EmployeeTable({ employeeList }: EmployeeTableProps) {
         {/* Bộ lọc phòng ban */}
         <Select
           value={departmentFilter}
+          ariaLabel="Phòng ban"
           onChange={(nextDepartment) => {
             setDepartmentFilter(nextDepartment);
             setCurrentPage(1);
           }}
           options={[
-            { value: "Tất cả", label: "Phòng ban: Tất cả" },
-            ...departments.map((department) => ({
+            { value: "", label: "Phòng ban" },
+            ...EMPLOYEE_DEPARTMENTS.map((department) => ({
               value: department,
-              label: department,
+              label:
+                departmentFilter === department
+                  ? `Phòng ban: ${department}`
+                  : department,
             })),
           ]}
           className="mb-4"
@@ -138,24 +143,41 @@ export default function EmployeeTable({ employeeList }: EmployeeTableProps) {
 
         {/* Thống kê nhân viên */}
         <div className="mb-4 grid grid-cols-1 gap-1 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm md:grid-cols-3">
-          <div className="rounded-lg bg-gray-100 p-4">
-            <p className="text-sm text-gray-500">Tất cả</p>
-            <p className="text-lg font-semibold text-gray-900">{stats.total}</p>
-          </div>
-
-          <div className="border-t border-gray-200 p-4 md:border-l md:border-t-0">
-            <p className="text-sm text-gray-500">Đang làm việc</p>
-            <p className="text-lg font-semibold text-gray-900">
-              {stats.working}
-            </p>
-          </div>
-
-          <div className="border-t border-gray-200 p-4 md:border-l md:border-t-0">
-            <p className="text-sm text-gray-500">Đã nghỉ việc</p>
-            <p className="text-lg font-semibold text-gray-900">
-              {stats.resigned}
-            </p>
-          </div>
+          {(
+            [
+              { label: "Tất cả", value: "Tất cả", count: stats.total },
+              {
+                label: "Đang làm việc",
+                value: "Đang làm việc",
+                count: stats.working,
+              },
+              {
+                label: "Đã nghỉ việc",
+                value: "Đã nghỉ việc",
+                count: stats.resigned,
+              },
+            ] as const
+          ).map((item, index) => (
+            <button
+              key={item.value}
+              type="button"
+              onClick={() => {
+                setStatusFilter(item.value);
+                setCurrentPage(1);
+              }}
+              aria-pressed={statusFilter === item.value}
+              className={`cursor-pointer p-4 text-left transition hover:bg-gray-50 ${
+                index > 0
+                  ? "border-t border-gray-200 md:border-l md:border-t-0"
+                  : ""
+              } ${statusFilter === item.value ? "bg-indigo-50" : "bg-white"}`}
+            >
+              <p className="text-sm text-gray-500">{item.label}</p>
+              <p className="text-lg font-semibold text-gray-900">
+                {item.count}
+              </p>
+            </button>
+          ))}
         </div>
 
         {/* Thanh công cụ */}
@@ -238,6 +260,10 @@ export default function EmployeeTable({ employeeList }: EmployeeTableProps) {
                 </th>
 
                 <th className="whitespace-nowrap px-4 py-3 font-semibold">
+                  Ngày vào làm
+                </th>
+
+                <th className="whitespace-nowrap px-4 py-3 font-semibold">
                   Trạng thái
                 </th>
               </tr>
@@ -247,7 +273,7 @@ export default function EmployeeTable({ employeeList }: EmployeeTableProps) {
               {filteredEmployees.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={8}
+                    colSpan={9}
                     className="px-4 py-10 text-center text-gray-500"
                   >
                     Không tìm thấy nhân viên phù hợp.
@@ -262,7 +288,6 @@ export default function EmployeeTable({ employeeList }: EmployeeTableProps) {
                     onEdit={(selectedEmployee) => {
                       router.push(`/edit/${selectedEmployee.id}`);
                     }}
-                    onDelete={handleDeleteEmployee}
                   />
                 ))
               )}
