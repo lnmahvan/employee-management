@@ -29,6 +29,6 @@
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts",
     "**/*.mts"
-  ],
+, "migrations/create-departments.js", "migrations/create-employees.js", "migrations/create-employee-attachments.js"  ],
   "exclude": ["node_modules"]
 }
