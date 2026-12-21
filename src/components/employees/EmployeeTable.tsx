@@ -26,8 +26,7 @@ export default function EmployeeTable({ employeeList }: EmployeeTableProps) {
   // Danh sách nhân viên thuộc phòng ban đang chọn.
   // Khi chưa chọn phòng ban, thống kê được tính trên toàn bộ nhân viên.
   const departmentEmployees = employeeList.filter(
-    (employee) =>
-      !departmentFilter || employee.department === departmentFilter,
+    (employee) => !departmentFilter || employee.department === departmentFilter,
   );
 
   // Thống kê thay đổi theo phòng ban đang chọn.
@@ -124,6 +123,7 @@ export default function EmployeeTable({ employeeList }: EmployeeTableProps) {
         <Select
           value={departmentFilter}
           ariaLabel="Phòng ban"
+          selectedPrefix="Phòng ban: "
           onChange={(nextDepartment) => {
             setDepartmentFilter(nextDepartment);
             setCurrentPage(1);
@@ -132,10 +132,7 @@ export default function EmployeeTable({ employeeList }: EmployeeTableProps) {
             { value: "", label: "Phòng ban" },
             ...EMPLOYEE_DEPARTMENTS.map((department) => ({
               value: department,
-              label:
-                departmentFilter === department
-                  ? `Phòng ban: ${department}`
-                  : department,
+              label: department,
             })),
           ]}
           className="mb-4"
