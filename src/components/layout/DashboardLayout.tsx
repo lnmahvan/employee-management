@@ -13,7 +13,13 @@ export default function DashboardLayout({
 }: DashboardLayoutProps) {
   return (
     <div className="flex min-h-screen bg-gray-100">
-      <Sidebar />
+      <Suspense
+        fallback={
+          <aside className="hidden min-h-screen w-64 shrink-0 border-r border-gray-200 bg-white p-5 md:block" />
+        }
+      >
+        <Sidebar />
+      </Suspense>
 
       <div className="flex min-w-0 flex-1 flex-col">
         <Suspense
