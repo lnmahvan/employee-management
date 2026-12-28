@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import Select from "@/components/ui/Select";
-import { EMPLOYEE_DEPARTMENTS } from "@/constants/employeeOptions";
+import { useDepartments } from "@/hooks/useDepartments";
+import { mapDepartmentCode } from "@/constants/employeeOptions";
 
 import type {
   Employee,
@@ -51,12 +52,7 @@ function normalizeDate(date?: string) {
 
   return "";
 }
-export interface EmployeeFormSubmitPayload {
-  data: EmployeeFormData;
-  avatarFile: File | null;
-  newFiles: File[];
-  removedAttachmentNames: string[];
-}
+
 export default function EmployeeForm({
   form_type,
   initialData,
@@ -67,6 +63,24 @@ export default function EmployeeForm({
 }: EmployeeFormProps) {
   const isEdit = form_type === "edit";
 
+  const {
+    departments,
+    loading: departmentsLoading,
+    error: departmentsError,
+  } = useDepartments();
+
+  const departmentOptions = [
+    { value: "", label: "Lựa chọn" },
+    ...departments.map((department) => {
+      const departmentName = mapDepartmentCode(department.code);
+
+      return {
+        value: departmentName,
+        label: departmentName,
+      };
+    }),
+  ];
+
   const nameParts = initialData?.name.trim().split(/\s+/) ?? [];
   const initialFirstName = nameParts.pop() ?? "";
   const initialLastName = nameParts.join(" ");
@@ -74,7 +88,12 @@ export default function EmployeeForm({
   const [avatar, setAvatar] = useState<File | null>(null);
   const [files, setFiles] = useState<File[]>([]);
 
-  const today = new Date().toISOString().split("T")[0];
+  // Chỉ đọc ngày hiện tại sau khi component mount để tránh lỗi prerender của Next.js.
+  const [today, setToday] = useState("");
+
+  useEffect(() => {
+    setToday(new Date().toISOString().split("T")[0]);
+  }, []);
 
   const {
     register,
@@ -135,7 +154,6 @@ export default function EmployeeForm({
   }, [isEdit, initialData, reset]);
   const avatarName = watch("avatarName");
   const attachmentNames = watch("attachmentNames") ?? [];
-  const positionValue = watch("position");
 
   const inputClass =
     "w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100";
@@ -157,8 +175,8 @@ export default function EmployeeForm({
       email: values.email.trim().toLowerCase(),
       phone: values.phone.trim(),
       department: values.department.trim(),
-      position: values.position || values.role || "",
-      role: values.role || values.position || "",
+      position: values.position.trim(),
+      role: values.role,
       address: values.address.trim(),
       avatarName:
         avatar?.name || values.avatarName || initialData?.avatarName || "",
@@ -422,28 +440,54 @@ export default function EmployeeForm({
                 )}
               </div>
 
+              {/* Chức danh / vị trí công việc */}
+              <div className="md:col-span-2">
+                <label className={labelClass}>Chức danh / vị trí công việc *</label>
+                <input
+                  type="text"
+                  placeholder="Ví dụ: Frontend Developer, Kế toán, Nhân viên nhân sự"
+                  className={inputClass}
+                  {...register("position", {
+                    required: "Vui lòng nhập chức danh / vị trí công việc.",
+                    maxLength: {
+                      value: 100,
+                      message: "Tối đa 100 ký tự.",
+                    },
+                  })}
+                />
+                {errors.position && (
+                  <p className={errorClass}>{errors.position.message}</p>
+                )}
+              </div>
+
               {/* Phòng ban */}
               <div className="md:col-span-2">
                 <label className={labelClass}>Phòng ban *</label>
+
                 <Controller
                   name="department"
                   control={control}
                   rules={{ required: "Vui lòng chọn phòng ban." }}
                   render={({ field }) => (
                     <Select<string>
-                      value={field.value}
+                      value={field.value ?? ""}
                       onChange={field.onChange}
-                      options={[
-                        { value: "", label: "Lựa chọn" },
-                        ...EMPLOYEE_DEPARTMENTS.map((department) => ({
-                          value: department,
-                          label: department,
-                        })),
-                      ]}
+                      options={departmentOptions}
                       className="w-full"
                     />
                   )}
                 />
+
+                {departmentsLoading && (
+                  <p className="mt-1 text-xs text-gray-500">
+                    Đang tải danh sách phòng ban...
+                  </p>
+                )}
+
+                {departmentsError && (
+                  <p className={errorClass}>{departmentsError}</p>
+                )}
+
                 {errors.department && (
                   <p className={errorClass}>{errors.department.message}</p>
                 )}
@@ -584,22 +628,23 @@ export default function EmployeeForm({
 
           {/* Vai trò */}
           <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-            <h3 className="mb-4 font-semibold text-gray-800">Vai trò khác</h3>
-            <label className={labelClass}>Vai trò *</label>
+            <h3 className="mb-4 font-semibold text-gray-800">
+              Vai trò khác
+            </h3>
+
+            <label className={`${labelClass} mt-4`}>Vai trò *</label>
             <Controller
               name="role"
               control={control}
-              rules={{ required: "Vui lòng chọn vai trò." }}
+              rules={{ required: "Vui lòng chọn" }}
               render={({ field }) => (
                 <Select<string>
                   value={field.value ?? ""}
-                  onChange={(value) => {
-                    field.onChange(value);
-                    setValue("position", value, { shouldValidate: true });
-                  }}
+                  onChange={field.onChange}
                   options={[
                     { value: "", label: "Vui lòng chọn" },
                     { value: "Nhân viên", label: "Nhân viên" },
+                    { value: "Thực tập sinh", label: "Thực tập sinh" },
                     { value: "Trưởng nhóm", label: "Trưởng nhóm" },
                     { value: "Quản lý", label: "Quản lý" },
                     { value: "Quản trị viên", label: "Quản trị viên" },

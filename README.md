@@ -1,10 +1,10 @@
-Tuần 1
+# Tuần 1
 
 ```bash
 npm run dev
 ```
 
-Tuần 2
+# Tuần 2
 
 ```bash
 open -a Docker
@@ -25,7 +25,8 @@ npx postgraphile \
   -p 5000
 ```
 
-Tuần 3 - 1: Tìm hiểu GraphQL và PostGraphile
+# Tuần 3 - 1: Tìm hiểu GraphQL và PostGraphile
+
 2: Viết Query và Mutation
 3: Tích hợp Frontend với dữ liệu thật
 4: Xây dựng NestJS API
@@ -66,9 +67,9 @@ npx tsc --noEmit
 npm run build
 ```
 
-Tuần 2 - Thiết kế database & Sequelize
+# Tuần 2 - Thiết kế database & Sequelize
 
-# Chạy ở database
+<!-- Chạy ở database -->
 
 ```bash
 docker compose up -d
@@ -80,7 +81,7 @@ npx sequelize-cli db:seed:all
 npm run graphql:dev
 ```
 
-# Chạy ở green-garden
+<!-- Chạy ở green-garden -->
 
 ```bash
 npx postgraphile \
@@ -99,11 +100,11 @@ Chạy dự án
 npm run dev
 ```
 
-II. DB
+## II. DB
 
-# Tạo .env
+Tạo .env
 
-# Tạo compose.yaml
+Tạo compose.yaml
 
 1. Khởi chạy
 

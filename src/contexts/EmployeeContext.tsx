@@ -38,7 +38,7 @@ interface EmployeeContextType {
   employeeList: Employee[];
   loading: boolean;
   error: string | null;
-  addEmployee: (data: EmployeeInput) => void;
+  addEmployee: (data: EmployeeInput) => Promise<void>;
   updateEmployee: (id: string, data: EmployeeInput) => void;
   deleteEmployee: (id: string) => void;
   getEmployeeById: (id: string) => Employee | undefined;
@@ -56,7 +56,7 @@ const DEPARTMENT_MAP: Record<string, string> = {
 };
 
 function mapGender(gender: string | null): EmployeeGender {
-  switch (gender) {
+  switch (gender?.toUpperCase()) {
     case "MALE":
       return "Nam";
     case "FEMALE":
@@ -67,25 +67,30 @@ function mapGender(gender: string | null): EmployeeGender {
 }
 
 function mapStatus(status: string | null): EmployeeStatus {
-  switch (status) {
+  switch (status?.toUpperCase()) {
     case "ACTIVE":
       return "Đang làm việc";
-    case "ON_LEAVE":
-      return "Tạm nghỉ";
+    case "RESIGNED":
+      return "Đã nghỉ việc";
     default:
       return "Đã nghỉ việc";
   }
 }
 
 function mapRole(role: string | null): string {
-  if (!role) return "";
-
-  return role.charAt(0) + role.slice(1).toLowerCase();
+  const roles: Record<string, string> = {
+    MANAGER: "Quản lý",
+    INTERN: "Thực tập sinh",
+    STAFF: "Nhân viên",
+    LEAD: "Trưởng nhóm",
+    ADMIN: "Quản trị viên",
+  };
+  return role ? (roles[role.toUpperCase()] ?? role) : "";
 }
 
 function mapEmployeeFromApi(
   item: ApiEmployee,
-  allEmployees: ApiEmployee[],
+  allEmployees: ApiEmployee[] = [],
 ): Employee {
   const manager = item.managerId
     ? allEmployees.find((employee) => employee.rowId === item.managerId)?.name
@@ -124,23 +129,21 @@ export function EmployeeProvider({ children }: { children: ReactNode }) {
         setLoading(true);
         setError(null);
 
-        const response = await fetch("/api/employees", {
-          cache: "no-store",
-        });
+        const response = await fetch("/api/employees", { cache: "no-store" });
+        const result = await response.json();
 
         if (!response.ok) {
-          throw new Error("Không thể tải danh sách nhân viên.");
+          throw new Error(
+            result.message ?? "Không thể tải danh sách nhân viên.",
+          );
         }
 
-        const data: ApiEmployee[] = await response.json();
-
+        const data: ApiEmployee[] = result;
         const mappedEmployees = data.map((item) =>
           mapEmployeeFromApi(item, data),
         );
 
-        if (isMounted) {
-          setEmployeeList(mappedEmployees);
-        }
+        if (isMounted) setEmployeeList(mappedEmployees);
       } catch (err) {
         if (isMounted) {
           setError(
@@ -150,30 +153,45 @@ export function EmployeeProvider({ children }: { children: ReactNode }) {
           );
         }
       } finally {
-        if (isMounted) {
-          setLoading(false);
-        }
+        if (isMounted) setLoading(false);
       }
     }
 
     fetchEmployees();
-
     return () => {
       isMounted = false;
     };
   }, []);
 
-  // Các hàm CRUD hiện vẫn cập nhật state phía frontend.
-  // Sẽ kết nối Mutation PostgreSQL ở bước tiếp theo.
-  const addEmployee = (data: EmployeeInput) => {
-    const newEmployee: Employee = {
-      ...data,
-      id: `NV${Date.now()}`,
-    };
+  // Thêm nhân viên được ghi vào PostgreSQL thông qua Next.js API + PostGraphile.
+  const addEmployee = async (data: EmployeeInput) => {
+    setError(null);
 
-    setEmployeeList((prev) => [newEmployee, ...prev]);
+    try {
+      const response = await fetch("/api/employees", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ data }),
+      });
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message ?? "Không thể thêm nhân viên.");
+      }
+
+      const createdEmployee = mapEmployeeFromApi(result);
+      setEmployeeList((prev) => [createdEmployee, ...prev]);
+    } catch (err) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : "Đã xảy ra lỗi khi thêm nhân viên.";
+      setError(message);
+      throw new Error(message);
+    }
   };
 
+  // Sửa và xóa sẽ được nối Mutation ở phần tiếp theo sau khi xác nhận tên mutation từ schema.
   const updateEmployee = (id: string, data: EmployeeInput) => {
     setEmployeeList((prev) =>
       prev.map((employee) => (employee.id === id ? { ...data, id } : employee)),
@@ -184,9 +202,8 @@ export function EmployeeProvider({ children }: { children: ReactNode }) {
     setEmployeeList((prev) => prev.filter((employee) => employee.id !== id));
   };
 
-  const getEmployeeById = (id: string) => {
-    return employeeList.find((employee) => employee.id === id);
-  };
+  const getEmployeeById = (id: string) =>
+    employeeList.find((employee) => employee.id === id);
 
   return (
     <EmployeeContext.Provider
@@ -207,12 +224,10 @@ export function EmployeeProvider({ children }: { children: ReactNode }) {
 
 export function useEmployees() {
   const context = useContext(EmployeeContext);
-
   if (!context) {
     throw new Error(
       "useEmployees phải được sử dụng bên trong EmployeeProvider",
     );
   }
-
   return context;
 }

@@ -1,12 +1,17 @@
-// Danh sách phòng ban dùng chung cho bộ lọc, form Thêm và form Sửa.
-export const EMPLOYEE_DEPARTMENTS = [
-  "IT",
-  "HR",
-  "Marketing",
-  "Finance",
-  "Operations",
-  "Product",
-  "Sales",
-] as const;
+export const DEPARTMENT_CODE_MAP: Record<string, string> = {
+  ENG: "IT",
+  HR: "HR",
+  PROD: "Product",
+};
 
-export type EmployeeDepartment = (typeof EMPLOYEE_DEPARTMENTS)[number];
+export const DEPARTMENT_NAME_MAP: Record<string, string> = {
+  Engineering: "IT",
+  "Human Resources": "HR",
+  Product: "Product",
+};
+
+export const mapDepartmentCode = (code: string) =>
+  DEPARTMENT_CODE_MAP[code] ?? code;
+
+export const mapDepartmentName = (name: string) =>
+  DEPARTMENT_NAME_MAP[name] ?? name;

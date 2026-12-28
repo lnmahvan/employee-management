@@ -5,8 +5,8 @@ import type { Employee } from "@/types/employee";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Select from "@/components/ui/Select";
-import { EMPLOYEE_DEPARTMENTS } from "@/constants/employeeOptions";
-
+import { useDepartments } from "@/hooks/useDepartments";
+import { mapDepartmentCode } from "@/constants/employeeOptions";
 interface EmployeeTableProps {
   employeeList: Employee[];
 }
@@ -22,24 +22,51 @@ export default function EmployeeTable({ employeeList }: EmployeeTableProps) {
   const [pageSize, setPageSize] = useState(10);
 
   const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
+  // Lấy danh sách phòng ban từ hook useDepartments
+  const { departments, loading: departmentsLoading } = useDepartments();
 
+  const departmentOptions = [
+    { value: "", label: "Tất cả phòng ban" },
+    ...departments.map((department) => ({
+      value: mapDepartmentCode(department.code),
+      label: mapDepartmentCode(department.code),
+    })),
+  ];
   // Danh sách nhân viên thuộc phòng ban đang chọn.
   // Khi chưa chọn phòng ban, thống kê được tính trên toàn bộ nhân viên.
   const departmentEmployees = employeeList.filter(
     (employee) => !departmentFilter || employee.department === departmentFilter,
   );
 
-  // Thống kê thay đổi theo phòng ban đang chọn.
+  // Thống kê số lượng nhân viên theo trạng thái
   const stats = {
     total: departmentEmployees.length,
+
     working: departmentEmployees.filter(
       (employee) => employee.status === "Đang làm việc",
     ).length,
+
     resigned: departmentEmployees.filter(
       (employee) => employee.status === "Đã nghỉ việc",
     ).length,
   };
-
+  const statusCards = [
+    {
+      label: "Tất cả",
+      value: "Tất cả",
+      count: stats.total,
+    },
+    {
+      label: "Đang làm việc",
+      value: "Đang làm việc",
+      count: stats.working,
+    },
+    {
+      label: "Đã nghỉ việc",
+      value: "Đã nghỉ việc",
+      count: stats.resigned,
+    },
+  ];
   // 1. Tìm kiếm và lọc nhân viên
   const filteredEmployees = employeeList.filter((employee) => {
     const keyword = searchTerm.toLowerCase().trim();
@@ -120,41 +147,22 @@ export default function EmployeeTable({ employeeList }: EmployeeTableProps) {
         </div>
 
         {/* Bộ lọc phòng ban */}
-        <Select
-          value={departmentFilter}
-          ariaLabel="Phòng ban"
-          selectedPrefix="Phòng ban: "
-          onChange={(nextDepartment) => {
-            setDepartmentFilter(nextDepartment);
-            setCurrentPage(1);
-          }}
-          options={[
-            { value: "", label: "Phòng ban" },
-            ...EMPLOYEE_DEPARTMENTS.map((department) => ({
-              value: department,
-              label: department,
-            })),
-          ]}
-          className="mb-4"
-        />
+        <div className="mb-4">
+          <Select
+            value={departmentFilter}
+            onChange={(value) => {
+              setDepartmentFilter(value);
+              setCurrentPage(1);
+            }}
+            ariaLabel="Phòng ban"
+            selectedPrefix="Phòng ban: "
+            options={departmentOptions}
+          />
+        </div>
 
         {/* Thống kê nhân viên */}
-        <div className="mb-4 grid grid-cols-1 gap-1 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm md:grid-cols-3">
-          {(
-            [
-              { label: "Tất cả", value: "Tất cả", count: stats.total },
-              {
-                label: "Đang làm việc",
-                value: "Đang làm việc",
-                count: stats.working,
-              },
-              {
-                label: "Đã nghỉ việc",
-                value: "Đã nghỉ việc",
-                count: stats.resigned,
-              },
-            ] as const
-          ).map((item, index) => (
+        <div className="grid grid-cols-2 rounded-xl border border-gray-200 bg-white shadow-sm md:grid-cols-3">
+          {statusCards.map((item, index) => (
             <button
               key={item.value}
               type="button"
@@ -163,10 +171,8 @@ export default function EmployeeTable({ employeeList }: EmployeeTableProps) {
                 setCurrentPage(1);
               }}
               aria-pressed={statusFilter === item.value}
-              className={`cursor-pointer p-4 text-left transition hover:bg-gray-50 ${
-                index > 0
-                  ? "border-t border-gray-200 md:border-l md:border-t-0"
-                  : ""
+              className={`p-4 text-left transition hover:bg-gray-50 ${
+                index > 0 ? "border-l border-gray-200" : ""
               } ${statusFilter === item.value ? "bg-indigo-50" : "bg-white"}`}
             >
               <p className="text-sm text-gray-500">{item.label}</p>
