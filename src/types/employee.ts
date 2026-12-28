@@ -1,6 +1,6 @@
 export type EmployeeGender = "Nam" | "Nữ" | "Khác";
 
-export type EmployeeStatus = "Đang làm việc" | "Đã nghỉ việc";
+export type EmployeeStatus = "Đang làm việc" | "Tạm nghỉ" | "Đã nghỉ việc";
 
 export interface Employee {
   id: string;
