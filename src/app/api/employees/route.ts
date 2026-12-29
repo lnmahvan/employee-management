@@ -213,9 +213,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         message:
-          error instanceof Error
-            ? error.message
-            : "Không thể thêm nhân viên.",
+          error instanceof Error ? error.message : "Không thể thêm nhân viên.",
       },
       { status: 400 },
     );

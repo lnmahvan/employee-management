@@ -26,7 +26,7 @@ export default function EmployeeTable({ employeeList }: EmployeeTableProps) {
   const { departments, loading: departmentsLoading } = useDepartments();
 
   const departmentOptions = [
-    { value: "", label: "Tất cả phòng ban" },
+    { value: "", label: "Phòng ban" },
     ...departments.map((department) => ({
       value: mapDepartmentCode(department.code),
       label: mapDepartmentCode(department.code),

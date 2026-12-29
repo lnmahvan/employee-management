@@ -39,8 +39,8 @@ interface EmployeeContextType {
   loading: boolean;
   error: string | null;
   addEmployee: (data: EmployeeInput) => Promise<void>;
-  updateEmployee: (id: string, data: EmployeeInput) => void;
-  deleteEmployee: (id: string) => void;
+  updateEmployee: (id: string, data: EmployeeInput) => Promise<void>;
+  deleteEmployee: (id: string) => Promise<void>;
   getEmployeeById: (id: string) => Employee | undefined;
 }
 
@@ -191,15 +191,54 @@ export function EmployeeProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  // Sửa và xóa sẽ được nối Mutation ở phần tiếp theo sau khi xác nhận tên mutation từ schema.
-  const updateEmployee = (id: string, data: EmployeeInput) => {
-    setEmployeeList((prev) =>
-      prev.map((employee) => (employee.id === id ? { ...data, id } : employee)),
-    );
+  // Cập nhật PostgreSQL qua Next.js API + PostGraphile, sau đó đồng bộ state.
+  const updateEmployee = async (id: string, data: EmployeeInput) => {
+    setError(null);
+    try {
+      const response = await fetch(`/api/employees/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ data }),
+      });
+      const result = await response.json();
+      if (!response.ok)
+        throw new Error(result.message ?? "Không thể cập nhật nhân viên.");
+
+      const updatedEmployee = mapEmployeeFromApi(result);
+      setEmployeeList((prev) =>
+        prev.map((employee) =>
+          employee.id === id
+            ? { ...updatedEmployee, manager: employee.manager }
+            : employee,
+        ),
+      );
+    } catch (err) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : "Đã xảy ra lỗi khi cập nhật nhân viên.";
+      setError(message);
+      throw new Error(message);
+    }
   };
 
-  const deleteEmployee = (id: string) => {
-    setEmployeeList((prev) => prev.filter((employee) => employee.id !== id));
+  // Chỉ xóa khỏi state sau khi database xác nhận xóa thành công.
+  const deleteEmployee = async (id: string) => {
+    setError(null);
+    try {
+      const response = await fetch(`/api/employees/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
+      const result = await response.json();
+      if (!response.ok)
+        throw new Error(result.message ?? "Không thể xóa nhân viên.");
+      setEmployeeList((prev) => prev.filter((employee) => employee.id !== id));
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Đã xảy ra lỗi khi xóa nhân viên.";
+      setError(message);
+      throw new Error(message);
+    }
   };
 
   const getEmployeeById = (id: string) =>
