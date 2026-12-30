@@ -40,9 +40,11 @@ export class CreateEmployeeDto {
   @IsNotEmpty()
   departmentId: string;
 
+  // Không còn bắt buộc vì chức danh mới được lưu trong trường role.
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  position: string;
+  @MaxLength(100)
+  position?: string;
 
   @IsOptional()
   @IsString()
@@ -56,7 +58,7 @@ export class CreateEmployeeDto {
   joinDate: string;
 
   @IsOptional()
-  @IsIn(['ACTIVE', 'ON_LEAVE', 'RESIGNED'])
+  @IsIn(['ACTIVE', 'RESIGNED'])
   status?: string;
 
   @IsString()

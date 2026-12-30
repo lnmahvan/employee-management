@@ -4,13 +4,35 @@ import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import Select from "@/components/ui/Select";
 import { useDepartments } from "@/hooks/useDepartments";
-import { mapDepartmentCode } from "@/constants/employeeOptions";
 
 import type {
   Employee,
   EmployeeGender,
   EmployeeStatus,
 } from "@/types/employee";
+
+const JOB_TITLE_OPTIONS = [
+  { value: "", label: "Vui lòng chọn" },
+  { value: "Frontend Developer", label: "Frontend Developer" },
+  { value: "Backend Developer", label: "Backend Developer" },
+  { value: "Fullstack Developer", label: "Fullstack Developer" },
+  { value: "HR Manager", label: "HR Manager" },
+  { value: "Kế toán", label: "Kế toán" },
+  { value: "Nhân viên nhân sự", label: "Nhân viên nhân sự" },
+  { value: "Product Manager", label: "Product Manager" },
+  { value: "Business Analyst", label: "Business Analyst" },
+  { value: "Khác", label: "Khác" },
+];
+
+const JOB_TITLE_VALUES = new Set(
+  JOB_TITLE_OPTIONS.map((option) => option.value).filter(Boolean),
+);
+
+function getInitialRole(role?: string, position?: string) {
+  if (role && JOB_TITLE_VALUES.has(role)) return role;
+  if (position && JOB_TITLE_VALUES.has(position)) return position;
+  return "";
+}
 
 export type EmployeeFormData = Omit<Employee, "id">;
 
@@ -71,14 +93,10 @@ export default function EmployeeForm({
 
   const departmentOptions = [
     { value: "", label: "Lựa chọn" },
-    ...departments.map((department) => {
-      const departmentName = mapDepartmentCode(department.code);
-
-      return {
-        value: departmentName,
-        label: departmentName,
-      };
-    }),
+    ...departments.map((department) => ({
+      value: department.code,
+      label: department.code,
+    })),
   ];
 
   const nameParts = initialData?.name.trim().split(/\s+/) ?? [];
@@ -114,7 +132,7 @@ export default function EmployeeForm({
       employeeCode: initialData?.employeeCode ?? "",
       department: initialData?.department ?? "",
       position: initialData?.position ?? "",
-      role: initialData?.role ?? initialData?.position ?? "",
+      role: getInitialRole(initialData?.role, initialData?.position),
       manager: initialData?.manager ?? "",
       joinDate: normalizeDate(initialData?.joinDate),
       status: initialData?.status ?? "Đang làm việc",
@@ -140,7 +158,7 @@ export default function EmployeeForm({
       employeeCode: initialData.employeeCode ?? "",
       department: initialData.department ?? "",
       position: initialData.position ?? "",
-      role: initialData.role ?? initialData.position ?? "",
+      role: getInitialRole(initialData.role, initialData.position),
       manager: initialData.manager ?? "",
       joinDate: normalizeDate(initialData.joinDate),
       status: initialData.status ?? "Đang làm việc",
@@ -156,7 +174,7 @@ export default function EmployeeForm({
   const attachmentNames = watch("attachmentNames") ?? [];
 
   const inputClass =
-    "w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100";
+    "w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100";
   const errorClass = "mt-1 text-xs text-red-600";
   const labelClass = "mb-1.5 block text-sm font-medium text-gray-700";
 
@@ -174,8 +192,7 @@ export default function EmployeeForm({
       name: `${values.name.trim()} ${firstName.trim()}`.trim(),
       email: values.email.trim().toLowerCase(),
       phone: values.phone.trim(),
-      department: values.department.trim(),
-      position: values.position.trim(),
+      department: values.department,
       role: values.role,
       address: values.address.trim(),
       avatarName:
@@ -440,26 +457,6 @@ export default function EmployeeForm({
                 )}
               </div>
 
-              {/* Chức danh / vị trí công việc */}
-              <div className="md:col-span-2">
-                <label className={labelClass}>Chức danh / vị trí công việc *</label>
-                <input
-                  type="text"
-                  placeholder="Ví dụ: Frontend Developer, Kế toán, Nhân viên nhân sự"
-                  className={inputClass}
-                  {...register("position", {
-                    required: "Vui lòng nhập chức danh / vị trí công việc.",
-                    maxLength: {
-                      value: 100,
-                      message: "Tối đa 100 ký tự.",
-                    },
-                  })}
-                />
-                {errors.position && (
-                  <p className={errorClass}>{errors.position.message}</p>
-                )}
-              </div>
-
               {/* Phòng ban */}
               <div className="md:col-span-2">
                 <label className={labelClass}>Phòng ban *</label>
@@ -628,11 +625,9 @@ export default function EmployeeForm({
 
           {/* Vai trò */}
           <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-            <h3 className="mb-4 font-semibold text-gray-800">
-              Vai trò khác
-            </h3>
+            <h3 className="mb-4 font-semibold text-gray-800">Vai trò khác</h3>
 
-            <label className={`${labelClass} mt-4`}>Vai trò *</label>
+            <label className={`${labelClass} mt-4`}>Chức danh *</label>
             <Controller
               name="role"
               control={control}
@@ -641,14 +636,7 @@ export default function EmployeeForm({
                 <Select<string>
                   value={field.value ?? ""}
                   onChange={field.onChange}
-                  options={[
-                    { value: "", label: "Vui lòng chọn" },
-                    { value: "Nhân viên", label: "Nhân viên" },
-                    { value: "Thực tập sinh", label: "Thực tập sinh" },
-                    { value: "Trưởng nhóm", label: "Trưởng nhóm" },
-                    { value: "Quản lý", label: "Quản lý" },
-                    { value: "Quản trị viên", label: "Quản trị viên" },
-                  ]}
+                  options={JOB_TITLE_OPTIONS}
                   className="w-full"
                 />
               )}

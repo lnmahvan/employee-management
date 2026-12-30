@@ -1,9 +1,11 @@
+
 import { NextResponse } from "next/server";
 
 const DEPARTMENTS_QUERY = `
   query GetDepartments {
-    allDepartments {
+    allDepartments(orderBy: CODE_ASC) {
       nodes {
+        id
         code
         name
       }
@@ -34,6 +36,8 @@ export async function GET() {
     const result = await response.json();
 
     if (!response.ok || result.errors) {
+      console.error("GraphQL departments error:", result.errors);
+
       return NextResponse.json(
         { message: "Không thể lấy danh sách phòng ban" },
         { status: 502 },

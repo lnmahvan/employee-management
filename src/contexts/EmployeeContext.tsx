@@ -25,7 +25,7 @@ interface ApiEmployee {
   gender: string | null;
   birthDate: string | null;
   departmentId: string;
-  position: string;
+  position: string | null;
   role: string | null;
   managerId: string | null;
   joinDate: string;
@@ -33,9 +33,14 @@ interface ApiEmployee {
   address: string;
   avatarName: string | null;
 }
-
+interface ApiDepartment {
+  id: string;
+  code: string;
+  name: string;
+}
 interface EmployeeContextType {
   employeeList: Employee[];
+  departments: ApiDepartment[];
   loading: boolean;
   error: string | null;
   addEmployee: (data: EmployeeInput) => Promise<void>;
@@ -50,30 +55,10 @@ const EmployeeContext = createContext<EmployeeContextType | undefined>(
 
 const API_URL = process.env.NEXT_PUBLIC_NEST_API_URL;
 
-const DEPARTMENT_MAP: Record<string, string> = {
-  "DEPT-ENG01": "IT",
-  "DEPT-HR01": "HR",
-  "DEPT-PROD01": "Product",
-};
-
-const DEPARTMENT_ID_MAP: Record<string, string> = {
-  IT: "DEPT-ENG01",
-  HR: "DEPT-HR01",
-  Product: "DEPT-PROD01",
-};
-
 const GENDER_TO_API: Record<string, string> = {
   Nam: "MALE",
   Nữ: "FEMALE",
   Khác: "OTHER",
-};
-
-const ROLE_TO_API: Record<string, string> = {
-  "Quản lý": "MANAGER",
-  "Thực tập sinh": "INTERN",
-  "Nhân viên": "STAFF",
-  "Trưởng nhóm": "LEAD",
-  "Quản trị viên": "ADMIN",
 };
 
 const STATUS_TO_API: Record<string, string> = {
@@ -108,8 +93,6 @@ function mapRole(role: string | null): string {
   return role ? (roles[role.toUpperCase()] ?? role) : "";
 }
 
-// PostgreSQL DATE có thể được serialize thành ISO datetime.
-// Chuyển về ngày theo múi giờ Việt Nam để tránh lệch ngày.
 function mapDate(value: string | null | undefined): string {
   if (!value) return "";
 
@@ -122,8 +105,27 @@ function mapDate(value: string | null | undefined): string {
     timeZone: "Asia/Ho_Chi_Minh",
   });
 }
+function getRawDepartmentId(id: string): string {
+  try {
+    const decoded = JSON.parse(atob(id));
 
-function mapEmployeeFromApi(item: ApiEmployee): Employee {
+    if (Array.isArray(decoded) && typeof decoded[1] === "string") {
+      return decoded[1];
+    }
+  } catch {
+    // Nếu ID không phải Global ID thì giữ nguyên.
+  }
+
+  return id;
+}
+function mapEmployeeFromApi(
+  item: ApiEmployee,
+  departments: ApiDepartment[],
+): Employee {
+  const department = departments.find(
+    (dep) => getRawDepartmentId(dep.id) === item.departmentId,
+  );
+
   return {
     id: item.rowId,
     employeeCode: item.employeeCode ?? "",
@@ -132,8 +134,8 @@ function mapEmployeeFromApi(item: ApiEmployee): Employee {
     phone: item.phone,
     gender: mapGender(item.gender),
     birthDate: mapDate(item.birthDate),
-    department: DEPARTMENT_MAP[item.departmentId] ?? item.departmentId,
-    position: item.position,
+    department: department?.code ?? "--",
+    position: item.position ?? "",
     role: mapRole(item.role),
     manager: "",
     joinDate: mapDate(item.joinDate),
@@ -144,10 +146,9 @@ function mapEmployeeFromApi(item: ApiEmployee): Employee {
   };
 }
 
-function mapEmployeeToApi(data: EmployeeInput) {
-  const departmentId = DEPARTMENT_ID_MAP[data.department];
-
-  if (!departmentId) {
+function mapEmployeeToApi(data: EmployeeInput, departments: ApiDepartment[]) {
+  const department = departments.find((dep) => dep.code === data.department);
+  if (!department) {
     throw new Error(`Phòng ban không hợp lệ: ${data.department}`);
   }
 
@@ -158,9 +159,9 @@ function mapEmployeeToApi(data: EmployeeInput) {
     phone: data.phone.trim(),
     gender: GENDER_TO_API[data.gender ?? "Khác"] ?? "OTHER",
     birthDate: data.birthDate || undefined,
-    departmentId,
-    position: data.position.trim(),
-    role: ROLE_TO_API[data.role ?? ""] ?? data.role ?? undefined,
+    departmentId: getRawDepartmentId(department.id),
+    position: undefined,
+    role: data.role?.trim() || undefined,
     joinDate: data.joinDate,
     status: STATUS_TO_API[data.status] ?? "ACTIVE",
     address: data.address.trim(),
@@ -202,28 +203,43 @@ async function requestApi<T>(
 
 export function EmployeeProvider({ children }: { children: ReactNode }) {
   const [employeeList, setEmployeeList] = useState<Employee[]>([]);
+  const [departments, setDepartments] = useState<ApiDepartment[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let isMounted = true;
 
-    async function fetchEmployees() {
+    async function fetchInitialData() {
       try {
         setLoading(true);
         setError(null);
 
-        const data = await requestApi<ApiEmployee[]>("/employees");
+        const [employees, departmentData] = await Promise.all([
+          requestApi<ApiEmployee[]>("/employees"),
+          fetch("/api/departments", { cache: "no-store" }).then(
+            async (response) => {
+              if (!response.ok) {
+                throw new Error("Không thể tải danh sách phòng ban");
+              }
+
+              return (await response.json()) as ApiDepartment[];
+            },
+          ),
+        ]);
 
         if (isMounted) {
-          setEmployeeList(data.map(mapEmployeeFromApi));
+          setDepartments(departmentData);
+          setEmployeeList(
+            employees.map((employee) =>
+              mapEmployeeFromApi(employee, departmentData),
+            ),
+          );
         }
       } catch (err) {
         if (isMounted) {
           setError(
-            err instanceof Error
-              ? err.message
-              : "Không thể tải danh sách nhân viên.",
+            err instanceof Error ? err.message : "Không thể tải dữ liệu.",
           );
         }
       } finally {
@@ -231,7 +247,7 @@ export function EmployeeProvider({ children }: { children: ReactNode }) {
       }
     }
 
-    fetchEmployees();
+    fetchInitialData();
 
     return () => {
       isMounted = false;
@@ -244,10 +260,13 @@ export function EmployeeProvider({ children }: { children: ReactNode }) {
     try {
       const created = await requestApi<ApiEmployee>("/employees", {
         method: "POST",
-        body: JSON.stringify(mapEmployeeToApi(data)),
+        body: JSON.stringify(mapEmployeeToApi(data, departments)),
       });
 
-      setEmployeeList((prev) => [mapEmployeeFromApi(created), ...prev]);
+      setEmployeeList((prev) => [
+        mapEmployeeFromApi(created, departments),
+        ...prev,
+      ]);
     } catch (err) {
       const message =
         err instanceof Error ? err.message : "Không thể thêm nhân viên.";
@@ -265,7 +284,7 @@ export function EmployeeProvider({ children }: { children: ReactNode }) {
         `/employees/${encodeURIComponent(id)}`,
         {
           method: "PATCH",
-          body: JSON.stringify(mapEmployeeToApi(data)),
+          body: JSON.stringify(mapEmployeeToApi(data, departments)),
         },
       );
 
@@ -273,7 +292,7 @@ export function EmployeeProvider({ children }: { children: ReactNode }) {
         prev.map((employee) =>
           employee.id === id
             ? {
-                ...mapEmployeeFromApi(updated),
+                ...mapEmployeeFromApi(updated, departments),
                 manager: prev.find((item) => item.id === id)?.manager ?? "",
               }
             : employee,
@@ -313,6 +332,7 @@ export function EmployeeProvider({ children }: { children: ReactNode }) {
     <EmployeeContext.Provider
       value={{
         employeeList,
+        departments,
         loading,
         error,
         addEmployee,

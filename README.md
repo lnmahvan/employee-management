@@ -305,6 +305,10 @@ curl -X POST http://localhost:3001/api/employees \
 ```bash
 docker compose up -d
 docker compose ps
+npx sequelize-cli db:migrate:undo:all
+npx sequelize-cli db:migrate
+npx sequelize-cli db:seed:undo:all
+npx sequelize-cli db:seed:all
 npm run graphql
 npm run dev
 npm run start:dev
