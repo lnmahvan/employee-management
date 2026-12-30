@@ -110,15 +110,11 @@ npx sequelize-cli db:migrate
 npx sequelize-cli db:seed:all
 # 4. Dựng PostGraphile
 npx postgraphile \
-  -c "postgres://app_user:your_strong_password_here@localhost:5432/employee_db" \
+  -c "postgres://app_user:employee@localhost:5432/employee_db" \
   --schema public \
   --watch \
   --enhance-graphiql \
   -p 5000
-
-![alt text](image.png)
-![alt text](image-1.png)
-![alt text](image-2.png)
 ```
 
 # Tuần 3
@@ -133,42 +129,6 @@ npm run graphql
 query GetEmployees {
   allEmployees {
     nodes {
-      id
-      employeeCode
-      name
-      email
-      phone
-      gender
-      position
-      status
-      departmentId
-    }
-  }
-}
-# Thêm
-mutation CreateEmployee {
-  createEmployee(
-    input: {
-      employee: {
-        rowId: "emp-test-001"
-        employeeCode: "NV_TEST_001"
-        name: "Nguyễn Văn Test"
-        email: "test001@example.com"
-        phone: "0900000001"
-        gender: "Nam"
-        birthDate: "2000-01-15"
-        departmentId: "dept-001"
-        position: "Developer"
-        role: "staff"
-        managerId: null
-        joinDate: "2026-12-28"
-        status: "active"
-        address: "Hà Nội"
-        avatarName: "default.png"
-      }
-    }
-  ) {
-    employee {
       rowId
       employeeCode
       name
@@ -184,20 +144,27 @@ mutation CreateEmployee {
       status
       address
       avatarName
-      createdAt
-      updatedAt
     }
   }
 }
-# Sửa
-mutation UpdateEmployeeByRowId {
-  updateEmployeeByRowId(
+# Thêm
+mutation CreateEmployee {
+  createEmployee(
     input: {
-      rowId: "EMP002"
-      employeePatch: {
-        position: "Senior Developer"
-        phone: "0912345678"
-        address: "Hà Nội, Việt Nam"
+      employee: {
+        rowId: "EMP-TEST-001"
+        employeeCode: "EMPTEST001"
+        name: "Nguyen Van Test"
+        email: "test001@example.com"
+        phone: "0900000001"
+        gender: "MALE"
+        birthDate: "2000-01-15"
+        departmentId: "DEPT-HR01"
+        position: "Developer"
+        role: "STAFF"
+        joinDate: "2026-12-29"
+        status: "ACTIVE"
+        address: "Ha Noi"
       }
     }
   ) {
@@ -205,30 +172,43 @@ mutation UpdateEmployeeByRowId {
       rowId
       employeeCode
       name
-      phone
-      position
-      address
-      updatedAt
+      email
     }
   }
 }
-# Xoá
-mutation DeleteEmployeeByRowId {
-  deleteEmployeeByRowId(
+# Sửa
+mutation UpdateEmployee {
+  updateEmployeeByRowId(
     input: {
-      rowId: "emp-test-001"
+      rowId: "EMP-004"
+      employeePatch: {
+        name: "Pham Quoc Anh Updated"
+        position: "Senior Product Manager"
+        status: "ACTIVE"
+      }
     }
   ) {
     employee {
       rowId
-      employeeCode
       name
+      position
+      status
     }
+  }
+}
+# Xoá
+mutation DeleteEmployee {
+  deleteEmployeeByRowId(
+    input: {
+      rowId: "EMP-TEST-001"
+    }
+  ) {
+    deletedEmployeeId
   }
 }
 # Xem chi tiết
 query GetEmployeeDetail {
-  employeeByRowId(rowId: "emp-test-001") {
+  employeeByRowId(rowId: "EMP-004") {
     rowId
     employeeCode
     name
@@ -248,5 +228,53 @@ query GetEmployeeDetail {
 }
 # D3 - Tích hợp Frontend với dữ liệu thật
 # D4 - Xây dựng NestJS API
+# Tạo NestJS
+npx @nestjs/cli new nest-api --package-manager npm
+
+cd nest-api
+npm install pg class-validator class-transformer @nestjs/config
+npm install -D @types/pg
+# Tạo .env
+# Kiểm thử API
+npm install @nestjs/mapped-types
+npm run start:dev
+# Kiểm thử API tạo nhân viên
+curl -X POST http://localhost:3001/api/employees \
+-H "Content-Type: application/json" \
+-d '{
+  "employeeCode": "NV_NEST_001",
+  "name": "Nguyễn Văn NestJS",
+  "email": "nestjs001@example.com",
+  "phone": "0901234567",
+  "gender": "MALE",
+  "birthDate": "2000-01-15",
+  "departmentId": "DEPT-ENG01",
+  "position": "Backend Developer",
+  "role": "STAFF",
+  "joinDate": "2026-12-29",
+  "status": "ACTIVE",
+  "address": "Hà Nội"
+}'
+# Lấy thông tin
+curl http://localhost:3001/api/employees/rowID
+# Sửa thông tin
+curl -X PATCH http://localhost:3001/api/employees/rowID \
+-H "Content-Type: application/json" \
+-d '{
+  "position": "Senior Backend Developer"
+}'
+
 # D5 - DTO và Exception Handling
+
+```
+
+## Chạy
+
+```bash
+docker compose up -d
+docker compose ps
+npm run graphql
+npm run dev
+npm run start:dev
+
 ```
