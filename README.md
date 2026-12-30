@@ -26,7 +26,7 @@ npx sequelize-cli db:migrate
 npx sequelize-cli db:seed:all
 
 npm run graphql:dev
-# Chạy ở green-garden
+# Chạy ở green-garden (Đã thay postgraphile bằng GraphQL xem ở tuần 3)
 npx postgraphile \
   -c "postgres://postgres:green_garden_dev@localhost:5432/green_garden" \
   --schema public \
@@ -56,7 +56,7 @@ npx sequelize-cli db:migrate:undo:all
 npx sequelize-cli db:migrate
 
 npx sequelize-cli db:seed:all
-
+# (Đã thay postgraphile bằng GraphQL xem ở tuần 3)
 npx postgraphile \
   -c "postgres://app_user:employee@localhost:5432/employee_db" \
   --schema public \
@@ -108,7 +108,7 @@ npx sequelize-cli db:migrate:undo:all
 npx sequelize-cli db:migrate
 # 3.4. Tạo seeder
 npx sequelize-cli db:seed:all
-# 4. Dựng PostGraphile
+# 4. Dựng PostGraphile (Đã thay postgraphile bằng GraphQL xem ở tuần 3)
 npx postgraphile \
   -c "postgres://app_user:employee@localhost:5432/employee_db" \
   --schema public \
@@ -265,10 +265,40 @@ curl -X PATCH http://localhost:3001/api/employees/rowID \
 }'
 
 # D5 - DTO và Exception Handling
-
+# Kiểm thử DTO - Dữ liệu kh hợp lệ
+curl -X POST http://localhost:3001/api/employees \
+-H "Content-Type: application/json" \
+-d '{
+  "employeeCode": "NV_INVALID_001",
+  "name": "",
+  "email": "email-sai",
+  "phone": "0901234567",
+  "departmentId": "DEPT-ENG01",
+  "position": "Developer",
+  "joinDate": "2026-12-30",
+  "address": "Hà Nội"
+}'
+# Kiểm thử lỗi 404 - Kh tìm thấy nhân viên
+curl -i http://localhost:3001/api/employees/EMP_NOT_EXIST
+# Kiểm thử lỗi 409 - Trùng email
+curl -X POST http://localhost:3001/api/employees \
+-H "Content-Type: application/json" \
+-d '{
+  "employeeCode": "NV_NEST_002",
+  "name": "Nguyễn Văn Test 2",
+  "email": "nestjs001@example.com",
+  "phone": "0901234568",
+  "gender": "MALE",
+  "departmentId": "DEPT-ENG01",
+  "position": "Developer",
+  "role": "STAFF",
+  "joinDate": "2026-12-30",
+  "status": "ACTIVE",
+  "address": "Hà Nội"
+}'
 ```
 
-## Chạy
+## Clone và chạy
 
 ```bash
 docker compose up -d
