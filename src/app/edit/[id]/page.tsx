@@ -7,6 +7,7 @@ import EmployeeForm, {
 } from "@/components/employees/EmployeeForm";
 import { useEmployees } from "@/contexts/EmployeeContext";
 import type { Employee } from "@/types/employee";
+import { Suspense } from "react";
 
 interface ApiEmployee {
   rowId: string;
@@ -70,7 +71,7 @@ function mapApiEmployee(item: ApiEmployee): Employee {
   };
 }
 
-export default function EditEmployeePage() {
+function EditEmployeeContent() {
   const router = useRouter();
   const params = useParams<{ id: string }>();
   const { getEmployeeById, updateEmployee, deleteEmployee } = useEmployees();
@@ -89,8 +90,10 @@ export default function EditEmployeePage() {
     async function fetchEmployee() {
       try {
         setIsLoading(true);
+        const API_URL = process.env.NEXT_PUBLIC_NEST_API_URL;
+
         const response = await fetch(
-          `/api/employees/${encodeURIComponent(params.id)}`,
+          `${API_URL}/employees/${encodeURIComponent(params.id)}`,
           {
             cache: "no-store",
           },
@@ -188,5 +191,14 @@ export default function EditEmployeePage() {
         onDelete={handleDelete}
       />
     </div>
+  );
+}
+export default function EditEmployeePage() {
+  return (
+    <Suspense
+      fallback={<div className="p-6">Đang tải thông tin nhân viên...</div>}
+    >
+      <EditEmployeeContent />
+    </Suspense>
   );
 }

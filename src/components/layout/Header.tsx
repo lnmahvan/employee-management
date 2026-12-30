@@ -1,4 +1,3 @@
-
 "use client";
 
 import { usePathname } from "next/navigation";
@@ -7,7 +6,7 @@ export default function Header() {
   const pathname = usePathname();
 
   const getPageInfo = () => {
-    if (pathname === "/") {
+    if (pathname === "/" || pathname === "/main") {
       return {
         title: "Tổng quan",
         description: "Chào mừng đến với hệ thống quản lý nhân viên",
@@ -46,13 +45,9 @@ export default function Header() {
   return (
     <header className="flex items-center justify-between border-b bg-white px-5 py-4 md:px-8">
       <div>
-        <h1 className="text-xl font-bold text-gray-800">
-          {pageInfo.title}
-        </h1>
+        <h1 className="text-xl font-bold text-gray-800">{pageInfo.title}</h1>
 
-        <p className="text-sm text-gray-500">
-          {pageInfo.description}
-        </p>
+        <p className="text-sm text-gray-500">{pageInfo.description}</p>
       </div>
 
       <div className="flex items-center gap-3">

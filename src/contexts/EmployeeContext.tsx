@@ -48,11 +48,37 @@ const EmployeeContext = createContext<EmployeeContextType | undefined>(
   undefined,
 );
 
-// Ánh xạ ID phòng ban trong database sang lựa chọn frontend.
+const API_URL = process.env.NEXT_PUBLIC_NEST_API_URL;
+
 const DEPARTMENT_MAP: Record<string, string> = {
   "DEPT-ENG01": "IT",
   "DEPT-HR01": "HR",
   "DEPT-PROD01": "Product",
+};
+
+const DEPARTMENT_ID_MAP: Record<string, string> = {
+  IT: "DEPT-ENG01",
+  HR: "DEPT-HR01",
+  Product: "DEPT-PROD01",
+};
+
+const GENDER_TO_API: Record<string, string> = {
+  Nam: "MALE",
+  Nữ: "FEMALE",
+  Khác: "OTHER",
+};
+
+const ROLE_TO_API: Record<string, string> = {
+  "Quản lý": "MANAGER",
+  "Thực tập sinh": "INTERN",
+  "Nhân viên": "STAFF",
+  "Trưởng nhóm": "LEAD",
+  "Quản trị viên": "ADMIN",
+};
+
+const STATUS_TO_API: Record<string, string> = {
+  "Đang làm việc": "ACTIVE",
+  "Đã nghỉ việc": "RESIGNED",
 };
 
 function mapGender(gender: string | null): EmployeeGender {
@@ -67,14 +93,7 @@ function mapGender(gender: string | null): EmployeeGender {
 }
 
 function mapStatus(status: string | null): EmployeeStatus {
-  switch (status?.toUpperCase()) {
-    case "ACTIVE":
-      return "Đang làm việc";
-    case "RESIGNED":
-      return "Đã nghỉ việc";
-    default:
-      return "Đã nghỉ việc";
-  }
+  return status?.toUpperCase() === "ACTIVE" ? "Đang làm việc" : "Đã nghỉ việc";
 }
 
 function mapRole(role: string | null): string {
@@ -85,17 +104,26 @@ function mapRole(role: string | null): string {
     LEAD: "Trưởng nhóm",
     ADMIN: "Quản trị viên",
   };
+
   return role ? (roles[role.toUpperCase()] ?? role) : "";
 }
 
-function mapEmployeeFromApi(
-  item: ApiEmployee,
-  allEmployees: ApiEmployee[] = [],
-): Employee {
-  const manager = item.managerId
-    ? allEmployees.find((employee) => employee.rowId === item.managerId)?.name
-    : undefined;
+// PostgreSQL DATE có thể được serialize thành ISO datetime.
+// Chuyển về ngày theo múi giờ Việt Nam để tránh lệch ngày.
+function mapDate(value: string | null | undefined): string {
+  if (!value) return "";
 
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+
+  return date.toLocaleDateString("sv-SE", {
+    timeZone: "Asia/Ho_Chi_Minh",
+  });
+}
+
+function mapEmployeeFromApi(item: ApiEmployee): Employee {
   return {
     id: item.rowId,
     employeeCode: item.employeeCode ?? "",
@@ -103,17 +131,73 @@ function mapEmployeeFromApi(
     email: item.email,
     phone: item.phone,
     gender: mapGender(item.gender),
-    birthDate: item.birthDate ?? "",
+    birthDate: mapDate(item.birthDate),
     department: DEPARTMENT_MAP[item.departmentId] ?? item.departmentId,
     position: item.position,
     role: mapRole(item.role),
-    manager: manager ?? "",
-    joinDate: item.joinDate,
+    manager: "",
+    joinDate: mapDate(item.joinDate),
     status: mapStatus(item.status),
     address: item.address,
     avatarName: item.avatarName ?? "",
     attachmentNames: [],
   };
+}
+
+function mapEmployeeToApi(data: EmployeeInput) {
+  const departmentId = DEPARTMENT_ID_MAP[data.department];
+
+  if (!departmentId) {
+    throw new Error(`Phòng ban không hợp lệ: ${data.department}`);
+  }
+
+  return {
+    employeeCode: data.employeeCode?.trim() || undefined,
+    name: data.name.trim(),
+    email: data.email.trim().toLowerCase(),
+    phone: data.phone.trim(),
+    gender: GENDER_TO_API[data.gender ?? "Khác"] ?? "OTHER",
+    birthDate: data.birthDate || undefined,
+    departmentId,
+    position: data.position.trim(),
+    role: ROLE_TO_API[data.role ?? ""] ?? data.role ?? undefined,
+    joinDate: data.joinDate,
+    status: STATUS_TO_API[data.status] ?? "ACTIVE",
+    address: data.address.trim(),
+    avatarName: data.avatarName || undefined,
+  };
+}
+
+async function requestApi<T>(
+  path: string,
+  options: RequestInit = {},
+): Promise<T> {
+  if (!API_URL) {
+    throw new Error(
+      "Thiếu NEXT_PUBLIC_NEST_API_URL trong file .env.local. Hãy khởi động lại Next.js.",
+    );
+  }
+
+  const response = await fetch(`${API_URL.replace(/\/$/, "")}${path}`, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+    cache: "no-store",
+  });
+
+  const result = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    const message = Array.isArray(result?.message)
+      ? result.message.join(", ")
+      : result?.message;
+
+    throw new Error(message ?? `NestJS API trả về HTTP ${response.status}`);
+  }
+
+  return result as T;
 }
 
 export function EmployeeProvider({ children }: { children: ReactNode }) {
@@ -129,27 +213,17 @@ export function EmployeeProvider({ children }: { children: ReactNode }) {
         setLoading(true);
         setError(null);
 
-        const response = await fetch("/api/employees", { cache: "no-store" });
-        const result = await response.json();
+        const data = await requestApi<ApiEmployee[]>("/employees");
 
-        if (!response.ok) {
-          throw new Error(
-            result.message ?? "Không thể tải danh sách nhân viên.",
-          );
+        if (isMounted) {
+          setEmployeeList(data.map(mapEmployeeFromApi));
         }
-
-        const data: ApiEmployee[] = result;
-        const mappedEmployees = data.map((item) =>
-          mapEmployeeFromApi(item, data),
-        );
-
-        if (isMounted) setEmployeeList(mappedEmployees);
       } catch (err) {
         if (isMounted) {
           setError(
             err instanceof Error
               ? err.message
-              : "Đã xảy ra lỗi khi tải nhân viên.",
+              : "Không thể tải danh sách nhân viên.",
           );
         }
       } finally {
@@ -158,84 +232,75 @@ export function EmployeeProvider({ children }: { children: ReactNode }) {
     }
 
     fetchEmployees();
+
     return () => {
       isMounted = false;
     };
   }, []);
 
-  // Thêm nhân viên được ghi vào PostgreSQL thông qua Next.js API + PostGraphile.
   const addEmployee = async (data: EmployeeInput) => {
     setError(null);
 
     try {
-      const response = await fetch("/api/employees", {
+      const created = await requestApi<ApiEmployee>("/employees", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ data }),
+        body: JSON.stringify(mapEmployeeToApi(data)),
       });
-      const result = await response.json();
 
-      if (!response.ok) {
-        throw new Error(result.message ?? "Không thể thêm nhân viên.");
-      }
-
-      const createdEmployee = mapEmployeeFromApi(result);
-      setEmployeeList((prev) => [createdEmployee, ...prev]);
+      setEmployeeList((prev) => [mapEmployeeFromApi(created), ...prev]);
     } catch (err) {
       const message =
-        err instanceof Error
-          ? err.message
-          : "Đã xảy ra lỗi khi thêm nhân viên.";
+        err instanceof Error ? err.message : "Không thể thêm nhân viên.";
+
       setError(message);
       throw new Error(message);
     }
   };
 
-  // Cập nhật PostgreSQL qua Next.js API + PostGraphile, sau đó đồng bộ state.
   const updateEmployee = async (id: string, data: EmployeeInput) => {
     setError(null);
-    try {
-      const response = await fetch(`/api/employees/${encodeURIComponent(id)}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ data }),
-      });
-      const result = await response.json();
-      if (!response.ok)
-        throw new Error(result.message ?? "Không thể cập nhật nhân viên.");
 
-      const updatedEmployee = mapEmployeeFromApi(result);
+    try {
+      const updated = await requestApi<ApiEmployee>(
+        `/employees/${encodeURIComponent(id)}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify(mapEmployeeToApi(data)),
+        },
+      );
+
       setEmployeeList((prev) =>
         prev.map((employee) =>
           employee.id === id
-            ? { ...updatedEmployee, manager: employee.manager }
+            ? {
+                ...mapEmployeeFromApi(updated),
+                manager: prev.find((item) => item.id === id)?.manager ?? "",
+              }
             : employee,
         ),
       );
     } catch (err) {
       const message =
-        err instanceof Error
-          ? err.message
-          : "Đã xảy ra lỗi khi cập nhật nhân viên.";
+        err instanceof Error ? err.message : "Không thể cập nhật nhân viên.";
+
       setError(message);
       throw new Error(message);
     }
   };
 
-  // Chỉ xóa khỏi state sau khi database xác nhận xóa thành công.
   const deleteEmployee = async (id: string) => {
     setError(null);
+
     try {
-      const response = await fetch(`/api/employees/${encodeURIComponent(id)}`, {
+      await requestApi(`/employees/${encodeURIComponent(id)}`, {
         method: "DELETE",
       });
-      const result = await response.json();
-      if (!response.ok)
-        throw new Error(result.message ?? "Không thể xóa nhân viên.");
+
       setEmployeeList((prev) => prev.filter((employee) => employee.id !== id));
     } catch (err) {
       const message =
-        err instanceof Error ? err.message : "Đã xảy ra lỗi khi xóa nhân viên.";
+        err instanceof Error ? err.message : "Không thể xóa nhân viên.";
+
       setError(message);
       throw new Error(message);
     }
@@ -263,10 +328,12 @@ export function EmployeeProvider({ children }: { children: ReactNode }) {
 
 export function useEmployees() {
   const context = useContext(EmployeeContext);
+
   if (!context) {
     throw new Error(
       "useEmployees phải được sử dụng bên trong EmployeeProvider",
     );
   }
+
   return context;
 }

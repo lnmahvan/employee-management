@@ -1,4 +1,3 @@
-
 import { NextResponse } from "next/server";
 
 const DEPARTMENTS_QUERY = `
@@ -29,6 +28,7 @@ export async function GET() {
         query: DEPARTMENTS_QUERY,
       }),
       cache: "no-store",
+      signal: AbortSignal.timeout(10000),
     });
 
     const result = await response.json();

@@ -69,7 +69,32 @@ export class EmployeesService {
 
     return result.rows[0];
   }
+  async findAll() {
+    const result = await this.db.query(`
+    SELECT
+      id AS "rowId",
+      employee_code AS "employeeCode",
+      name,
+      email,
+      phone,
+      gender,
+      birth_date AS "birthDate",
+      department_id AS "departmentId",
+      position,
+      role,
+      manager_id AS "managerId",
+      join_date AS "joinDate",
+      status,
+      address,
+      avatar_name AS "avatarName",
+      created_at AS "createdAt",
+      updated_at AS "updatedAt"
+    FROM employees
+    ORDER BY created_at DESC
+  `);
 
+    return result.rows;
+  }
   async create(dto: CreateEmployeeDto) {
     const id = `emp-${randomUUID()}`;
 

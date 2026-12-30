@@ -238,6 +238,8 @@ npm install -D @types/pg
 # Kiểm thử API
 npm install @nestjs/mapped-types
 npm run start:dev
+# Kiểm tra tất cả nhân viên
+curl http://localhost:3001/api/employees
 # Kiểm thử API tạo nhân viên
 curl -X POST http://localhost:3001/api/employees \
 -H "Content-Type: application/json" \
